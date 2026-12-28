@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doers Annual Report Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--navy:#1e335e;--orange:#f89b27;--ink:#16203a;--muted:#5d6883;--line:#d5dbea;--wash:#f3f5fa;--bad:#b3261e;--ok:#1b6e3c;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.5 Poppins,"Segoe UI",Arial,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:22px 16px 60px;display:flex;flex-direction:column;gap:16px}
+header{border-bottom:3px solid var(--orange);padding-bottom:12px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;align-items:flex-end}
+h1{margin:0;font-size:24px;color:var(--navy);text-wrap:balance}header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+h2{margin:0 0 6px;font-size:17px;color:var(--navy)}h3{margin:0;font-size:15px;color:var(--navy)}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{background:#fff;color:var(--navy);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:10px 16px;font:600 14px Poppins,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+button{font:600 14px Poppins,sans-serif;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;background:var(--navy);color:#fff}
+button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}button.warn{background:#fff;color:var(--bad);border:1px solid var(--bad)}
+button.small{padding:5px 10px;font-size:12px}button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+input,select,textarea{font:14px Poppins,"Segoe UI",sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;background:#fff;color:var(--ink)}
+textarea{min-height:120px;resize:vertical}label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1 1 160px}.row>button{flex:0 0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.note{font-size:13px;color:var(--muted)}.good{color:var(--ok)}
+.msg{font-size:13px;border-radius:8px;padding:9px 11px;border:1px solid var(--orange);background:#fff3df;color:#6b3d0c}
+.msg.err{border-color:var(--bad);background:#fdecea;color:var(--bad)}
+.split{display:grid;grid-template-columns:230px 1fr;gap:14px}@media(max-width:760px){.split{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:4px}
+.list button{text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;font-weight:400}
+.list button[aria-current=true]{border-color:var(--orange);background:#fff7ea;font-weight:600}
+.badge{background:var(--navy);color:#fff;border-radius:10px;padding:0 8px;font-size:12px;font-weight:600}.badge.zero{background:var(--line);color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{background:var(--navy);color:#fff;text-align:left}td,th{padding:6px 8px;border:1px solid var(--line);vertical-align:top}
+.scroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:8px}
+iframe{width:100%;height:78vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+.entry{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.entry small{display:block;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Doers Annual Report Builder</h1><p>Combines the Google Form responses with the information you type in here, and builds the annual report in Doers’ format.</p></div>
+  <div style="display:flex;flex-direction:column;gap:6px;min-width:200px">
+    <label>Report year<input id="year" value="2026-27"></label>
+    <button id="resetBtn" class="warn small" type="button">Start fresh</button>
+  </div>
+</header>
+<div id="resetBox" class="msg err" hidden>
+  <strong>Start a new report from scratch?</strong>
+  <p style="margin:6px 0">This erases everything saved in this report builder: the records, the texts, the custom sections, the photos list, and the uploaded template details. It cannot be undone. The Google Sheet link and the report year are kept. Downloaded PDF and Word files are not affected.</p>
+  <div class="row"><button id="resetYes" class="warn" type="button">Yes, erase everything</button><button id="resetNo" class="alt" type="button">Cancel</button></div>
+</div>
+<div id="status" class="msg" role="status">Loading saved information…</div>
+<div class="tabs" role="tablist">
+  <button role="tab" id="t1" aria-selected="true">1. Google Form responses</button>
+  <button role="tab" id="t2" aria-selected="false">2. Upload the template</button>
+  <button role="tab" id="t3" aria-selected="false">3. Photos</button>
+  <button role="tab" id="t4" aria-selected="false">4. Add your own information</button>
+  <button role="tab" id="t5" aria-selected="false">5. Report</button>
+</div>
+
+<section id="p1" class="card">
+  <h2>Step 1: Bring in the Google Form responses</h2>
+  <p class="note">The report only uses what your team entered in the form. Nothing is invented. Choose which report section each response belongs to, and tick the ones to include. Responses that are not “completed” are left out unless you tick them.</p>
+  <div class="row">
+    <label>Google Sheet link<input id="sheetUrl" placeholder="Paste the link of the form responses sheet"></label>
+    <label>Tab name<input id="sheetTab" value="Form responses 1"></label>
+    <button id="load">Load responses</button>
+  </div>
+  <div id="loadMsg" class="msg err" hidden></div>
+  <details><summary class="note">Cannot load automatically? Paste the rows instead</summary>
+    <p class="note">In the Google Sheet, select all the cells including the heading row, copy, and paste here.</p>
+    <textarea id="paste" placeholder="Paste rows here"></textarea><button id="usePaste" class="alt" style="margin-top:8px">Use pasted rows</button>
+  </details>
+  <div id="sheetInfo" class="note"></div>
+  <div class="scroll" id="sheetTableBox" hidden><table id="sheetTable"></table></div>
+</section>
+
+<section id="p2" class="card" hidden>
+  <h2>Step 2: Upload the filled template</h2>
+  <p class="note">The Excel template holds everything the Google Form does not: organisation details, team, programmes, humanitarian response, projects, interns and fellows, achievements and media. Fill it in, then upload it here. You will see a check screen first, and nothing changes until you press Apply.</p>
+  <div class="row">
+    <label>Filled template (.xlsx)<input id="tplFile" type="file" accept=".xlsx"></label>
+  </div>
+  <div id="tplMsg" class="msg err" hidden></div>
+  <div id="tplCheck" hidden>
+    <h3>What was found</h3>
+    <div class="scroll" style="max-height:260px"><table id="tplTable"></table></div>
+    <div id="tplIssues" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button id="tplApply">Apply to the report</button><button id="tplCancel" class="alt">Cancel</button></div>
+    <p class="note">Applying replaces the information from any earlier upload. Records you typed in by hand and the Google Form responses are not touched.</p>
+  </div>
+  <div id="tplState" class="note"></div>
+</section>
+
+<section id="p3" class="card" hidden>
+  <h2>Step 3: Add photos</h2>
+  <p class="note">Choose photos, then write one or two sentences about each: what is happening, where and when. The description becomes the caption in the report, and it is also used to suggest which section the photo belongs in. You confirm the section. Photos are made smaller automatically. Only photos marked “permission to publish” appear in the report.</p>
+  <div class="row"><label>Choose photos<input id="phFiles" type="file" accept="image/*" multiple></label></div>
+  <div id="phMsg" class="msg err" hidden></div>
+  <div id="phNew" style="display:flex;flex-direction:column;gap:12px"></div>
+  <h3 id="phHead">Saved photos</h3>
+  <div id="phList" style="display:flex;flex-direction:column;gap:10px"></div>
+</section>
+
+<section id="p4" class="card" hidden>
+  <h2>Step 4: Add your own information</h2>
+  <p class="note">Fill any gaps and correct anything from the form or the template. You can also add a new section of your own. Everything you save here is shared with your team.</p>
+  <div class="split">
+    <div class="list" id="secList"></div>
+    <div id="secBody" style="display:flex;flex-direction:column;gap:12px"></div>
+  </div>
+</section>
+
+<section id="p5" class="card" hidden>
+  <h2>Step 5: The report</h2>
+  <div class="row">
+    <label style="flex:0 1 220px">Empty sections<select id="emptyMode"><option value="show">Show with a “to be completed” note</option><option value="hide">Leave out of the report</option></select></label>
+    <label style="flex:0 1 220px">Cover note<select id="draftMode"><option value="draft">Mark as working draft</option><option value="final">No draft note (final)</option></select></label>
+    <button id="build" class="alt">Refresh preview</button>
+  </div>
+  <div class="row"><button id="savePdf">Save as PDF</button><button id="saveDocx">Save as Word</button><button id="download" class="alt">Save as web page (HTML)</button></div>
+  <div id="checks" class="msg" hidden></div>
+  <p class="note">The PDF and Word files are built here and have the same sections and photos. For the closest match to the printed reports, you can also save the web page, open it in your browser, press Ctrl+P, choose “Save as PDF”, set paper to A4, margins to “Default”, turn headers and footers off and background graphics on.</p>
+  <iframe id="frame" sandbox="" title="Report preview"></iframe>
+</section>
+</main>
+
+<script>
+const STYLE = "\n@page{size:A4;margin:30mm 17mm 24mm;\n@top-left-corner{content:\"\";border-bottom:1.5px solid #1e335e;margin-bottom:6mm}\n@top-left{content:\"\";border-bottom:1.5px solid #1e335e;margin-bottom:6mm}\n@top-center{content:\"\";border-bottom:1.5px solid #1e335e;margin-bottom:6mm}\n@top-right{content:url(\"data:image/png;base64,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\");vertical-align:middle;text-align:right;border-bottom:1.5px solid #1e335e;margin-bottom:6mm;padding-bottom:2mm}\n@top-right-corner{content:\"\";border-bottom:1.5px solid #1e335e;margin-bottom:6mm}\n@bottom-left-corner{content:\"\";background:linear-gradient(transparent 62%,#f89b27 62%)}\n@bottom-left{content:\"\";background:linear-gradient(transparent 62%,#f89b27 62%)}\n@bottom-center{content:counter(page);font:600 10pt Poppins,\"Segoe UI\",Arial,sans-serif;color:#fff;vertical-align:bottom;padding-bottom:1.2mm;background:linear-gradient(transparent 62%,#1e335e 62%)}\n@bottom-right{content:\"\";background:linear-gradient(transparent 62%,#1e335e 62%)}\n@bottom-right-corner{content:\"\";background:linear-gradient(transparent 62%,#1e335e 62%)}}\n@page cover{margin:0;@top-left-corner{content:none;border:0}@top-left{content:none;border:0}@top-center{content:none;border:0}@top-right{content:none;border:0}@top-right-corner{content:none;border:0}@bottom-left-corner{content:none;background:none}@bottom-left{content:none;background:none}@bottom-center{content:none;background:none}@bottom-right{content:none;background:none}@bottom-right-corner{content:none;background:none}}\n*{box-sizing:border-box}\nhtml{-webkit-print-color-adjust:exact;print-color-adjust:exact}\nbody{margin:0;font:11.5pt/1.55 Poppins,\"Segoe UI\",Arial,sans-serif;color:#111;background:#fff}\n.sheet{max-width:794px;margin:0 auto;padding:0 56px}\nh1,h2,h3{font-family:Poppins,\"Segoe UI\",Arial,sans-serif;margin:0}\n.chapter{break-before:page;padding-top:6px}\n.chapter h2{font-size:23pt;line-height:1.2;color:#f89b27;margin:0 0 14px;break-after:avoid}\n.chapter h3{font-size:15pt;color:#1e335e;margin:18px 0 6px;break-after:avoid}\n.chapter p{margin:0 0 10px;text-align:justify}\n.empty{color:#77847b;font-size:9.5pt;font-style:italic}\n.muted{color:#6b7280;font-size:9pt}\n.cover,.back{page:cover;position:relative;background:#fff;width:210mm;height:296.5mm;overflow:hidden}\n.back{break-before:page}\n.cover svg,.back svg{position:absolute;left:0;width:210mm;height:297mm;top:0}\n.cover .logo{position:absolute;right:30mm;top:34mm;height:23mm}\n.cover .titles{position:absolute;left:0;right:0;top:92mm;text-align:center;font-family:\"Noto Serif\",Georgia,\"Times New Roman\",serif;font-weight:700;color:#1e335e}\n.cover .titles b{display:block;font-size:40pt;letter-spacing:.5px}.cover .titles span{display:block;font-size:30pt;margin-top:12px}\n.cover .note{position:absolute;left:0;right:0;top:150mm;text-align:center;font:9.5pt Poppins,\"Segoe UI\",Arial,sans-serif;color:#6b7280}\n.back .mark{position:absolute;left:0;right:0;top:58mm;text-align:center}.back .mark img{width:56mm}\n.back .tag{position:absolute;left:35mm;right:35mm;top:132mm;text-align:center;font-weight:700;font-size:12pt;color:#000}\n.back .contact{position:absolute;left:0;right:0;top:170mm;text-align:center;font-size:11pt}.back .contact div{margin:6px 0}\n.toc{break-before:page}\n.toc h2{font:italic 700 28pt \"Noto Serif\",Georgia,serif;color:#1e335e;margin:0 0 18px}\n.toc a{display:flex;align-items:center;gap:14px;text-decoration:none;color:#000;border-bottom:1px solid #c9d1e6;padding:9px 0;font-size:12pt}\n.toc a i{flex:none;width:30px;height:30px;border-radius:50%;background:#1e335e;color:#fff;font:normal 600 10pt/30px Poppins,\"Segoe UI\",Arial,sans-serif;text-align:center}\n.kpis{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 14px}.kpis div{background:#eef1f8;padding:12px 20px;border-radius:8px;border-left:4px solid #f89b27}.kpis b{display:block;font-size:20pt;color:#1e335e}\ntable{width:100%;border-collapse:collapse;font-size:8.5pt;margin:10px 0 16px}th{background:#1e335e;color:#fff;text-align:left}\ntd,th{padding:6px 7px;border:1px solid #d5dbea;vertical-align:top}tr{break-inside:avoid}thead{display:table-header-group}\n.draft{background:#fff3df;border:2px dashed #f89b27;color:#8a4a1c;padding:10px;font-weight:700;font-size:11pt;text-align:center;margin:0 0 18px}\n@media screen{.cover,.back{margin:24px auto;border:1px solid #d5dbea;width:100%;max-width:794px;margin-left:auto;margin-right:auto;height:1100px}\n.cover svg,.back svg{width:100%;height:100%}.chapter,.toc{padding-top:30px;border-top:1px dashed #cbd3e6;margin-top:30px}.back .mark img{width:210px}}\n";
+const BANDS = "\u003csvg viewBox=\"0 0 210 297\" preserveAspectRatio=\"none\" aria-hidden=\"true\">\n\u003cpath d=\"M0 0H210V24C150 8 70 4 0 36Z\" fill=\"#1e335e\"/>\u003cpath d=\"M0 36C70 4 150 8 210 24V33C150 18 70 14 0 46Z\" fill=\"#f89b27\"/>\n\u003cpath d=\"M0 297H210V272C150 288 70 292 0 262Z\" fill=\"#1e335e\"/>\u003cpath d=\"M0 262C70 292 150 288 210 272V264C150 279 70 283 0 253Z\" fill=\"#f89b27\"/>\u003c/svg>";
+const LOGO_SMALL = "data:image/png;base64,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";
+const LOGO_LARGE = "data:image/png;base64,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";
+// Same headings as the 2025-26 and 2024-25 reports (2024-25 adds "Project Implemented").
+const BASE_SECTIONS = [
+  ['overview','Organisation’s Overview'],['mission','Our Vision and Mission'],['team','Our Team'],['programs','Our Programs'],
+  ['humanitarian','Humanitarian Response'],['project','Project Implemented'],['collaborations','New Collaborations'],
+  ['training','Training and Capacity-Building'],['internal','Internal Capacity Building'],['development','Professional Development Program'],
+  ['events','Events'],['achievements','Achievements'],['media','Media Coverage']
+];
+// The 13 fixed sections, plus any section the team adds (placed just before Media Coverage).
+const SECTIONS = [];
+function rebuildSections() {
+  const custom = (S.custom || []).slice().sort((a, b) => (a.ord || 0) - (b.ord || 0)).map(c => [c.id, c.title]);
+  SECTIONS.length = 0;
+  for (const s of BASE_SECTIONS) { if (s[0] === 'media') SECTIONS.push(...custom); SECTIONS.push(s); }
+  if (!SECTIONS.some(s => s[0] === S.sel) && S.sel !== S.wantSel) S.sel = 'overview';
+}
+const HINTS = {
+  overview:'Who Doers is, when it started, where it works.', mission:'Vision and mission statements.', team:'Staff, interns and fellows. Counts are better than names.',
+  programs:'The programmes Doers runs.', humanitarian:'Relief and response work during the year.', project:'Projects carried out during the year.',
+  collaborations:'New partnerships and MoUs.', training:'Trainings and workshops Doers delivered.', internal:'Trainings Doers staff attended.',
+  development:'Internships, fellowships and student programmes.', events:'Events attended, hosted or spoken at.', achievements:'Awards and recognition.', media:'News and media coverage.'
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === 'class') el.className = v; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (v === true) el.setAttribute(k, ''); else if (v !== false && v != null) el.setAttribute(k, v); }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+const S = { db: null, canWrite: true, tab: 1, year: '2026-27', settings: {}, entries: [], texts: {}, map: {}, rows: null, sel: 'overview', editing: null, ready: false, custom: [], org: {}, pending: null, photos: [], imgData: {}, imgFail: {}, newPhotos: [], assets: null };
+rebuildSections();
+const say = (t, err) => { const s = $('status'); s.textContent = t; s.className = 'msg' + (err ? ' err' : ''); s.hidden = !t; };
+
+// ---------- Google Form rows ----------
+const COLS = { project:/project|programme/i, date:/date|period/i, place:/location/i, title:/activity title|title/i, status:/status/i, summary:/summary|learning/i, outcome:/outcome|reach/i, partners:/partner/i, evidence:/evidence/i, photo:/photo/i, stamp:/timestamp/i };
+function parseRows(values) {
+  if (!values || values.length < 2) return [];
+  const head = values[0].map(x => String(x || ''));
+  const idx = {}; for (const [k, re] of Object.entries(COLS)) idx[k] = head.findIndex(x => re.test(x));
+  if (idx.title < 0) idx.title = idx.project;
+  return values.slice(1).filter(r => r.some(c => String(c || '').trim())).map(r => {
+    const g = k => idx[k] >= 0 ? String(r[idx[k]] ?? '').trim() : '';
+    const row = { stamp: g('stamp'), project: g('project'), date: g('date'), place: g('place'), title: g('title'), status: g('status'), summary: g('summary'), outcome: g('outcome'), partners: g('partners'), evidence: g('evidence'), photo: g('photo') };
+    row.key = 'r' + hash(row.stamp + '|' + row.title + '|' + row.date);
+    return row;
+  });
+}
+function hash(s) { let x = 5381; for (const c of s) x = ((x << 5) + x + c.charCodeAt(0)) >>> 0; return x.toString(16); }
+function guess(r) {
+  const t = (r.title + ' ' + r.project + ' ' + r.summary).toLowerCase();
+  if (/\b(mou|memorandum|partnership signed|collaborat)/.test(t)) return 'collaborations';
+  if (/(relief|flood|landslide|humanitarian|distribut)/.test(t)) return 'humanitarian';
+  if (/(award|recognition|felicitat)/.test(t)) return 'achievements';
+  if (/(newspaper|media coverage|press|tv|news)/.test(t)) return 'media';
+  if (/(intern|fellow|bootcamp|pdp)/.test(t)) return 'development';
+  if (/(training|workshop|course|session|orientation|clap|capacity)/.test(t)) return 'training';
+  if (/(conference|summit|dialogue|consultation|meet|event)/.test(t)) return 'events';
+  return 'project';
+}
+const isDone = r => /complete/i.test(r.status);
+function mapFor(r) { const m = S.map[r.key]; return m || { section: guess(r), include: isDone(r) }; }
+
+async function loadSheet() {
+  const m = $('loadMsg'); m.hidden = true;
+  const id = (($('sheetUrl').value.match(/\/d\/([\w-]+)/) || [])[1]) || $('sheetUrl').value.trim();
+  if (!id) { m.textContent = 'Paste the Google Sheet link first.'; m.hidden = false; return; }
+  const mcp = await claude.use('mcp');
+  if (!mcp) { m.textContent = 'Automatic loading is not available here. Use “Cannot load automatically?” below.'; m.hidden = false; return; }
+  $('load').disabled = true;
+  try {
+    const tab = $('sheetTab').value.trim() || 'Form responses 1';
+    const res = await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: id, range: "'" + tab.replace(/'/g, "''") + "'!A1:Z2000" });
+    let p = res.payload; if (typeof p === 'string') { try { p = JSON.parse(p); } catch { p = null; } }
+    const values = Array.isArray(p) ? p : p && Array.isArray(p.values) ? p.values : null;
+    if (!values) throw { code: 'format' };
+    S.rows = parseRows(values);
+    if (S.canWrite) await S.db.doc('meta/settings').set({ ...S.settings, sheetId: id, sheetTab: tab, year: S.year });
+    renderSheet();
+  } catch (e) {
+    const msgs = { server_not_connected: 'Google Sheets is not connected to your Claude account. Connect it in Claude settings, or paste the rows instead.', needs_reauth: 'Please reconnect Google Sheets in Claude settings, then try again.', approval_required: 'Claude needs your approval to read the sheet. Click Load again and allow it.', not_in_manifest: 'Reading the sheet was not allowed for this page. Paste the rows instead.', format: 'The sheet was read but its format was not understood. Paste the rows instead.' };
+    m.textContent = msgs[e && e.code] || 'Could not read the sheet' + (e && e.message ? ': ' + e.message : '') + '. You can paste the rows instead.'; m.hidden = false;
+  } finally { $('load').disabled = false; }
+}
+function usePaste() {
+  const values = $('paste').value.replace(/\r/g, '').split('\n').filter(l => l.trim()).map(l => l.split('\t'));
+  S.rows = parseRows(values); renderSheet();
+}
+function renderSheet() {
+  const rows = S.rows || [];
+  $('sheetTableBox').hidden = !rows.length;
+  $('sheetInfo').textContent = rows.length ? rows.length + ' responses found. ' + rows.filter(r => mapFor(r).include).length + ' will be included in the report.' : (S.rows ? 'No responses found yet. The sheet only has headings. Add responses through the form and load again.' : '');
+  const t = $('sheetTable'); t.replaceChildren();
+  if (!rows.length) return;
+  t.append(h('thead', null, h('tr', null, ['Include', 'Report section', 'Activity', 'Date', 'Location', 'Status', 'Verified outcome or reach', 'Photo status'].map(x => h('th', null, x)))));
+  const body = h('tbody');
+  for (const r of rows) {
+    const m = mapFor(r);
+    const chk = h('input', { type: 'checkbox', 'aria-label': 'Include ' + r.title, onchange: () => saveMap(r, { ...mapFor(r), include: chk.checked }) }); chk.checked = m.include;
+    const sel = h('select', { 'aria-label': 'Section for ' + r.title, onchange: () => saveMap(r, { ...mapFor(r), section: sel.value }) }, SECTIONS.map(([k, l]) => h('option', { value: k }, l))); sel.value = m.section;
+    body.append(h('tr', null, h('td', null, chk), h('td', null, sel), h('td', null, h('b', null, r.title), h('br'), r.project), h('td', null, r.date), h('td', null, r.place), h('td', null, r.status), h('td', null, r.outcome), h('td', null, r.photo || '')));
+  }
+  t.append(body);
+}
+async function saveMap(r, m) {
+  S.map[r.key] = m;
+  if (S.canWrite) { try { await S.db.doc('sheetmap/' + r.key).set(m); } catch (e) { say('Could not save that choice: ' + (e.message || e.code), true); } }
+  $('sheetInfo').textContent = (S.rows || []).length + ' responses found. ' + (S.rows || []).filter(x => mapFor(x).include).length + ' will be included in the report.';
+}
+
+// ---------- Own information ----------
+const entriesFor = k => S.entries.filter(e => e.section === k).sort((a, b) => (a.iso || '9999').localeCompare(b.iso || '9999') || (a.ord || 0) - (b.ord || 0));
+function renderSections() {
+  const list = $('secList'); list.replaceChildren();
+  for (const [k, l] of SECTIONS) {
+    const n = entriesFor(k).length + (S.rows || []).filter(r => mapFor(r).include && mapFor(r).section === k).length + (S.texts[k] ? 1 : 0);
+    list.append(h('button', { 'aria-current': S.sel === k, onclick: () => { S.sel = k; S.editing = null; renderSections(); } }, h('span', null, l), h('span', { class: 'badge' + (n ? '' : ' zero') }, n)));
+  }
+  const nn = h('input', { placeholder: 'Name of a new section', 'aria-label': 'Name of a new section' });
+  list.append(h('div', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:6px' }, nn, h('button', { class: 'alt', disabled: !S.canWrite, onclick: async () => {
+    const t = nn.value.trim(); if (!t) { say('Type a name for the new section first.', true); return; }
+    if (SECTIONS.some(s => s[1].toLowerCase() === t.toLowerCase())) { say('There is already a section with that name.', true); return; }
+    const id = 'c' + Date.now().toString(36);
+    S.sel = id; S.wantSel = id; try { await S.db.doc('customsections/' + id).set({ title: t, ord: Date.now() }); renderSections(); say('Section added. It appears in the report just before Media Coverage.'); } catch (e) { say('Could not add the section: ' + (e.message || e.code), true); }
+  } }, 'Add a new section')));
+  const body = $('secBody'); body.replaceChildren();
+  const [key, label] = SECTIONS.find(s => s[0] === S.sel) || SECTIONS[0];
+  const cust = S.custom.find(c => c.id === key);
+  body.append(h('h3', null, label), h('p', { class: 'note' }, HINTS[key] || 'A section added by your team.'));
+  if (cust) {
+    const nm = h('input', { value: cust.title, 'aria-label': 'Section title' });
+    body.append(h('div', { class: 'row' }, h('label', null, 'Section title', nm),
+      h('button', { class: 'alt', disabled: !S.canWrite, onclick: async () => { const t = nm.value.trim(); if (!t) { say('Give the section a title.', true); return; } try { await S.db.doc('customsections/' + cust.id).set({ title: t, ord: cust.ord || 0 }); say('Title saved.'); } catch (e) { say('Could not save: ' + (e.message || e.code), true); } } }, 'Rename'),
+      h('button', { class: 'warn', disabled: !S.canWrite, onclick: async () => {
+        const recs = entriesFor(key);
+        if (S.confirmSec !== key) { S.confirmSec = key; renderSections(); say('Click the button again to remove this section with its text and ' + recs.length + ' record(s). This cannot be undone.', true); return; }
+        S.confirmSec = null;
+        try { for (const e of recs) await S.db.doc('entries/' + e.id).delete(); await S.db.doc('sections/' + key).delete(); await S.db.doc('customsections/' + key).delete(); S.sel = 'overview'; say('Section removed.'); } catch (e) { say('Could not remove: ' + (e.message || e.code), true); }
+      } }, S.confirmSec === key ? 'Click again to remove' : 'Remove this section')));
+  }
+  const ta = h('textarea', { id: 'secText', placeholder: 'Write the text for this section. Leave a blank line between paragraphs. Start a line with ## for a sub-heading.' }); ta.value = S.texts[key] || '';
+  body.append(h('label', null, 'Text for this section', ta), h('div', { class: 'row' }, h('button', { disabled: !S.canWrite, onclick: async () => { try { await S.db.doc('sections/' + key).set({ text: ta.value.trim() }); say('Text saved for ' + label + '.'); } catch (e) { say('Could not save: ' + (e.message || e.code), true); } } }, 'Save text')));
+  aiBlock(body, key, label, ta);
+  const es = entriesFor(key);
+  if (!es.length && (key === 'overview' || key === 'mission')) { body.append(h('p', { class: 'note' }, 'This section is written as text only. There are no records to add.')); return; }
+  body.append(h('h3', null, 'Records (' + es.length + ')'), h('p', { class: 'note' }, 'A record is one row in this section’s table in the report, for example one event, one training or one project. Add a record only for something the Google Form and the template did not include.'));
+  const fromSheet = (S.rows || []).filter(r => mapFor(r).include && mapFor(r).section === key);
+  if (fromSheet.length) body.append(h('p', { class: 'note' }, fromSheet.length + ' record(s) from the Google Form are also included here.'));
+  const box = h('div', { class: 'list', style: 'max-height:300px;overflow:auto' });
+  for (const e of es) box.append(h('div', { class: 'entry' }, h('div', null, h('b', null, e.title), h('small', null, [e.date, e.by, e.venue, e.count != null ? e.count + ' people' : '', e.note].filter(Boolean).join(' · '))),
+    h('div', { style: 'display:flex;gap:6px' }, h('button', { class: 'alt small', onclick: () => { S.editing = e; renderSections(); } }, 'Edit'), h('button', { class: 'warn small', disabled: !S.canWrite, onclick: async () => { if (S.confirmDel !== e.id) { S.confirmDel = e.id; renderSections(); return; } S.confirmDel = null; try { await S.db.doc('entries/' + e.id).delete(); } catch (x) { say('Could not delete: ' + (x.message || x.code), true); } } }, S.confirmDel === e.id ? 'Click again to delete' : 'Delete'))));
+  body.append(box);
+  const ed = S.editing && S.editing.section === key ? S.editing : null;
+  const f = { date: h('input'), title: h('input'), by: h('input'), venue: h('input'), count: h('input', { type: 'number', min: 0 }), male: h('input', { type: 'number', min: 0 }), female: h('input', { type: 'number', min: 0 }), note: h('input') };
+  if (ed) for (const k of Object.keys(f)) f[k].value = ed[k] ?? '';
+  const fld = (l, k) => h('label', null, l, f[k]);
+  body.append(h('h3', null, ed ? 'Edit record' : 'Add a record'),
+    h('div', { class: 'grid' }, fld('Date or period (include year)', 'date'), fld('Title or name', 'title'), fld('Organiser or partner', 'by'), fld('Venue or location', 'venue'), fld('People reached (number)', 'count'), fld('Male', 'male'), fld('Female', 'female'), fld('Note', 'note')),
+    h('p', { class: 'note' }, 'Only enter figures you can verify. Do not type individuals’ names or phone numbers.'),
+    h('div', { class: 'row' }, h('button', { disabled: !S.canWrite, onclick: async () => {
+      if (!f.title.value.trim()) { say('Give the record a title.', true); return; }
+      const n = v => v.value === '' ? null : Number(v.value);
+      const data = { section: key, date: f.date.value.trim(), iso: ed && ed.date === f.date.value.trim() ? ed.iso || '' : isoOf(f.date.value), title: f.title.value.trim(), by: f.by.value.trim(), venue: f.venue.value.trim(), count: n(f.count), male: n(f.male), female: n(f.female), note: f.note.value.trim(), kind: ed ? ed.kind || '' : '', ord: ed ? ed.ord || 0 : Date.now() };
+      try { if (ed) await S.db.doc('entries/' + ed.id).set(data); else await S.db.collection('entries').add(data); S.editing = null; say('Record saved.'); } catch (e) { say('Could not save: ' + (e.message || e.code), true); }
+    } }, ed ? 'Save changes' : 'Add record'), ed ? h('button', { class: 'alt', onclick: () => { S.editing = null; renderSections(); } }, 'Cancel') : null));
+}
+function isoOf(t) {
+  const m = String(t).match(/(\d{1,2})\D*?([A-Za-z]{3,})\s+(\d{4})/); const M = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const i = m ? M.indexOf(m[2].slice(0, 3).toLowerCase()) : -1; return i < 0 ? '' : m[3] + '-' + String(i + 1).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+}
+
+// ---------- AI help (writing only; never changes anything until you press Use this text) ----------
+const AI_RULES = 'You are helping Doers, a humanitarian NGO in Shimla, Himachal Pradesh, India, to write its annual report. Write in British English, in a formal but plain tone, in the third person (“Doers”), mostly in the past tense. Never add a fact, number, name, date, place or claim that is not in the text or data given. If something is unclear, leave it out instead of guessing. Keep paragraphs short and separate them with a blank line. Do not use headings, bullet points, markdown or quotation marks. Reply with the final text only.';
+function recordLines(key) {
+  const es = entriesFor(key), form = (S.rows || []).filter(r => mapFor(r).include && mapFor(r).section === key);
+  const lines = es.map(e => [e.date, e.title, e.by, e.venue, e.count != null ? e.count + ' people' : '', e.desc, e.note].filter(Boolean).join(' | ')).concat(form.map(r => [r.date, r.title, r.place, r.outcome, r.summary].filter(Boolean).join(' | ')));
+  const withCount = es.filter(e => e.count != null);
+  const facts = 'Number of records: ' + lines.length + '. ' + (withCount.length ? 'Total of the people-reached figures: ' + withCount.reduce((t, e) => t + e.count, 0) + ' (from ' + withCount.length + ' records that give a figure).' : 'No people-reached figures are recorded.');
+  return { lines, facts };
+}
+function aiBlock(body, key, label, ta) {
+  if (!S.sample) return;
+  const box = h('div', { class: 'card', style: 'background:#fff7ea;border-color:var(--orange)' });
+  const bar = h('div', { class: 'row' });
+  const run = async (kind) => {
+    const text = ta.value.trim(); let task;
+    if (kind === 'polish') { if (!text) { say('Write something in the box first, then polish it.', true); return; } task = 'Task: Correct the spelling and grammar of the text below and make the wording clearer and more professional. Keep its meaning, every fact and every number exactly as written, and keep it about the same length.\n\nSection: ' + label + '\n\nText:\n' + text; }
+    else if (kind === 'notes') { if (!text) { say('Type your rough notes in the box first. Short points are fine.', true); return; } task = 'Task: Turn the rough notes below into report-ready paragraphs for this section. Use only what the notes say. Do not add anything.\n\nSection: ' + label + '\n\nNotes:\n' + text; }
+    else { const { lines, facts } = recordLines(key); if (!lines.length) { say('This section has no records yet, so there is nothing to summarise.', true); return; } task = 'Task: Write a short introduction of 2 to 4 sentences for this report section, summarising the records below. You may use only the facts line and details written in the records. Do not work out any other totals.\n\nSection: ' + label + '\nFacts you may use: ' + facts + '\n\nRecords:\n' + lines.slice(0, 150).join('\n'); }
+    for (const b of bar.querySelectorAll('button')) b.disabled = true; say('Claude is writing…');
+    try {
+      const r = await S.sample(AI_RULES + '\n\n' + task, { modelTier: 'default', cache: false });
+      S.ai = { key, kind, text: String(r.text || '').trim() }; say(r.truncated ? 'The answer was cut short. Try again with less text.' : ''); renderSections();
+    } catch (e) {
+      const m = { not_granted: 'AI help was not allowed. You can still write the text yourself.', rate_limited: 'Too many requests. Wait a minute and try again.' };
+      say(m[e && e.code] || 'AI help could not finish' + (e && e.message ? ': ' + e.message : '') + '.', true); for (const b of bar.querySelectorAll('button')) b.disabled = false;
+    }
+  };
+  bar.append(h('button', { class: 'alt', onclick: () => run('polish') }, 'Polish my writing'), h('button', { class: 'alt', onclick: () => run('notes') }, 'Write from my notes'), h('button', { class: 'alt', onclick: () => run('records') }, 'Draft from this section’s records'));
+  box.append(h('b', { style: 'color:var(--navy)' }, 'Writing help (optional)'), h('p', { class: 'note', style: 'margin:0' }, 'Polish fixes grammar and wording. Write from my notes turns short points into paragraphs. Draft from records writes a short introduction from the records below. You always see the suggestion first and decide whether to use it. Check every name and number before you save.'), bar);
+  if (S.ai && S.ai.key === key) {
+    const sug = h('textarea', { 'aria-label': 'Suggested text' }); sug.value = S.ai.text;
+    box.append(h('label', null, 'Suggested text (you can edit it)', sug), h('div', { class: 'row' },
+      h('button', { onclick: () => { const cur = ta.value.trim(); ta.value = S.ai.kind === 'records' && cur ? cur + '\n\n' + sug.value.trim() : sug.value.trim(); S.ai = null; renderAiClear(box); say('Suggestion placed in the text box. Press Save text to keep it.'); } }, 'Use this text'),
+      h('button', { class: 'alt', onclick: () => { S.ai = null; renderSections(); } }, 'Discard')));
+  }
+  body.append(box);
+}
+function renderAiClear(box) { const l = box.querySelector('label'); if (l) l.remove(); const r = [...box.querySelectorAll('.row')].pop(); if (r && r.textContent.includes('Use this text')) r.remove(); }
+
+// Export helpers: turn the report HTML into a model, then into a PDF or a Word file.
+// Works in the browser page and in Node (for testing) because every library is passed in.
+const EXP = (() => {
+  const NAVY = [30, 51, 94], ORANGE = [248, 155, 39], INK = [22, 32, 58], MUTED = [93, 104, 131], LINE = [213, 219, 234], WASH = [243, 245, 250];
+
+  function textOf(el) {
+    let out = '';
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) out += n.nodeValue;
+      else if (n.nodeType === 1) out += n.tagName.toLowerCase() === 'br' ? '\n' : textOf(n);
+    }
+    return out;
+  }
+  const clean = s => String(s).replace(/[ \t\r\f\v]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+
+  function toModel(html, DP) {
+    const d = new DP().parseFromString(html, 'text/html');
+    const year = clean(textOf(d.querySelector('.cover .titles span') || { childNodes: [] }));
+    const contact = [...d.querySelectorAll('.back .contact div')].map(x => clean(textOf(x)));
+    const chapters = [...d.querySelectorAll('.chapter')].map(ch => {
+      const blocks = [];
+      for (const el of ch.children) {
+        const tag = el.tagName.toLowerCase(), cls = el.className || '';
+        if (tag === 'h2') continue;
+        if (tag === 'h3') blocks.push({ t: 'h3', text: clean(textOf(el)) });
+        else if (tag === 'p') blocks.push({ t: /muted|empty/.test(cls) ? 'note' : 'p', text: clean(textOf(el)) });
+        else if (tag === 'table') blocks.push({ t: 'table', heads: [...el.querySelectorAll('thead th')].map(x => clean(textOf(x))), rows: [...el.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(x => clean(textOf(x)))) });
+        else if (/kpis/.test(cls)) blocks.push({ t: 'kpis', items: [...el.children].map(k => { const b = k.querySelector('b'); const n = b ? clean(textOf(b)) : ''; return { n, label: clean(textOf(k)).slice(n.length).trim() }; }) });
+        else if (/photos/.test(cls)) blocks.push({ t: 'photos', items: [...el.querySelectorAll('figure')].map(f => { const im = f.querySelector('img'); return { src: im ? im.getAttribute('src') : '', w: Number(im && im.getAttribute('data-w')) || 4, h: Number(im && im.getAttribute('data-h')) || 3, caption: clean(textOf(f.querySelector('figcaption') || { childNodes: [] })) }; }).filter(p => /^data:image\//.test(p.src)) });
+      }
+      return { id: ch.id, title: clean(textOf(ch.querySelector('h2'))), blocks };
+    });
+    return { year, contact, chapters };
+  }
+
+  // ---------- PDF ----------
+  const MAP = { '₹': 'Rs ', '→': '->', '←': '<-', '✓': '', '✔': '', ' ': ' ', '​': '', '≥': '>=', '≤': '<=', '×': 'x', '‑': '-' };
+  const pdfText = s => String(s).replace(/[^\x00-\x7f‘’“”–—•… -ÿ]/g, c => MAP[c] !== undefined ? MAP[c] : '?').replace(/[ ‑]/g, ' ');
+
+  function shape(doc, sx, sy, cmds, rgb) {
+    let cx = sx, cy = sy; const segs = [];
+    for (const c of cmds) {
+      if (c[0] === 'L') { segs.push([c[1] - cx, c[2] - cy]); cx = c[1]; cy = c[2]; }
+      else { segs.push([c[1] - cx, c[2] - cy, c[3] - cx, c[4] - cy, c[5] - cx, c[6] - cy]); cx = c[5]; cy = c[6]; }
+    }
+    doc.setFillColor(...rgb); doc.lines(segs, sx, sy, [1, 1], 'F', true);
+  }
+  function bands(doc) {
+    shape(doc, 0, 0, [['L', 210, 0], ['L', 210, 24], ['C', 150, 8, 70, 4, 0, 36]], NAVY);
+    shape(doc, 0, 36, [['C', 70, 4, 150, 8, 210, 24], ['L', 210, 33], ['C', 150, 18, 70, 14, 0, 46]], ORANGE);
+    shape(doc, 0, 297, [['L', 210, 297], ['L', 210, 272], ['C', 150, 288, 70, 292, 0, 262]], NAVY);
+    shape(doc, 0, 262, [['C', 70, 292, 150, 288, 210, 272], ['L', 210, 264], ['C', 150, 279, 70, 283, 0, 253]], ORANGE);
+  }
+
+  function makePdf(model, { jsPDF, logoSmall, logoLarge, draft = true }) {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const PW = 210, PH = 297, ML = 17, MR = 17, TOP = 30, BOT = 22, W = PW - ML - MR;
+    let y = TOP;
+    const lp = u => doc.getImageProperties(u), ratio = u => { const p = lp(u); return p.height / p.width; };
+    const ensure = h => { if (y + h > PH - BOT) { doc.addPage(); y = TOP; } };
+    const T = s => pdfText(s);
+    // cover
+    bands(doc);
+    const lw = 70; doc.addImage(logoSmall, 'PNG', (PW - lw) / 2, 95, lw, lw * ratio(logoSmall));
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(32); doc.setTextColor(...NAVY); doc.text('ANNUAL REPORT', PW / 2, 150, { align: 'center' });
+    doc.setFontSize(24); doc.setTextColor(...ORANGE); doc.text(T(model.year), PW / 2, 164, { align: 'center' });
+    if (draft) { doc.setFont('helvetica', 'italic'); doc.setFontSize(10); doc.setTextColor(...MUTED); doc.text('Working draft. Not approved for publication.', PW / 2, 235, { align: 'center' }); }
+    // contents page reserved
+    doc.addPage(); const tocPage = doc.getNumberOfPages();
+    const starts = [];
+    for (const ch of model.chapters) {
+      doc.addPage(); y = TOP; starts.push(doc.getNumberOfPages());
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(...NAVY);
+      const tl = doc.splitTextToSize(T(ch.title), W); doc.text(tl, ML, y + 6); y += 6 + (tl.length - 1) * 8;
+      doc.setFillColor(...ORANGE); doc.rect(ML, y + 3, 16, 1.2, 'F'); y += 12;
+      let emptyChapter = true;
+      for (const b of ch.blocks) {
+        if (b.t === 'p') { emptyChapter = false; doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...INK);
+          for (const para of b.text.split('\n')) { const lines = doc.splitTextToSize(T(para) || ' ', W); for (const ln of lines) { ensure(5.4); doc.text(ln, ML, y); y += 5.4; } }
+          y += 2.5; }
+        else if (b.t === 'note') { doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(...MUTED);
+          for (const ln of doc.splitTextToSize(T(b.text), W)) { ensure(4.6); doc.text(ln, ML, y); y += 4.6; } y += 2; }
+        else if (b.t === 'h3') { emptyChapter = false; ensure(16); y += 2; doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5); doc.setTextColor(...NAVY);
+          for (const ln of doc.splitTextToSize(T(b.text), W)) { doc.text(ln, ML, y); y += 6; } y += 1; }
+        else if (b.t === 'kpis') { emptyChapter = false; ensure(24); const n = Math.max(b.items.length, 1), gap = 4, bw = Math.min(56, (W - gap * (n - 1)) / n);
+          b.items.forEach((k, i) => { const x = ML + i * (bw + gap); doc.setFillColor(...WASH); doc.setDrawColor(...LINE); doc.roundedRect(x, y, bw, 20, 2, 2, 'FD');
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(...ORANGE); doc.text(T(k.n), x + 4, y + 9);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUTED); doc.text(doc.splitTextToSize(T(k.label), bw - 8).slice(0, 2), x + 4, y + 14.5); });
+          y += 26; }
+        else if (b.t === 'table') { emptyChapter = false; ensure(22);
+          doc.autoTable({ startY: y, head: [b.heads.map(T)], body: b.rows.map(r => r.map(T)), margin: { left: ML, right: MR, top: TOP, bottom: BOT }, theme: 'grid',
+            styles: { font: 'helvetica', fontSize: 8.5, textColor: INK, lineColor: LINE, lineWidth: 0.2, cellPadding: 1.8, overflow: 'linebreak' },
+            headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: WASH },
+            columnStyles: Object.fromEntries(b.heads.map((hd, i) => [i, /^date$/i.test(hd) ? { cellWidth: 25 } : /^(people|participants|number|interns|fellows|count)$/i.test(hd) ? { cellWidth: 24 } : {}])) });
+          y = doc.lastAutoTable.finalY + 6; }
+        else if (b.t === 'photos') { emptyChapter = false; const cw = (W - 6) / 2;
+          for (let i = 0; i < b.items.length; i += 2) {
+            const pair = b.items.slice(i, i + 2); const boxH = 56;
+            const caps = pair.map(p => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); return doc.splitTextToSize(T(p.caption), cw); });
+            const rowH = boxH + 2 + Math.max(...caps.map(c => c.length)) * 4 + 5; ensure(rowH);
+            pair.forEach((p, j) => { const x = ML + j * (cw + 6); let w = cw, h = cw * p.h / p.w; if (h > boxH) { h = boxH; w = boxH * p.w / p.h; }
+              try { doc.addImage(p.src, 'JPEG', x + (cw - w) / 2, y + (boxH - h) / 2, w, h); } catch (e) { doc.setDrawColor(...LINE); doc.rect(x, y, cw, boxH); }
+              doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUTED); doc.text(caps[j], x, y + boxH + 5); });
+            y += rowH; } }
+      }
+      if (emptyChapter && !ch.blocks.length) { doc.setFont('helvetica', 'italic'); doc.setFontSize(10); doc.setTextColor(...MUTED); doc.text('To be completed.', ML, y); }
+    }
+    // back page
+    doc.addPage(); bands(doc);
+    const bw = 80; doc.addImage(logoLarge, 'PNG', (PW - bw) / 2, 90, bw, bw * ratio(logoLarge));
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...INK);
+    doc.text(doc.splitTextToSize('A humanitarian organization working towards resilience and sustainability in the Himalayan region of India.', 120), PW / 2, 90 + bw * ratio(logoLarge) + 14, { align: 'center' });
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(...NAVY); (model.contact || []).forEach((c, i) => doc.text(T(c), PW / 2, 215 + i * 7, { align: 'center' }));
+    // contents
+    doc.setPage(tocPage); doc.setFont('helvetica', 'bold'); doc.setFontSize(24); doc.setTextColor(...NAVY); doc.text('Table of Contents', ML, TOP + 6);
+    doc.setFillColor(...ORANGE); doc.rect(ML, TOP + 10, 16, 1.2, 'F');
+    model.chapters.forEach((ch, i) => { const yy = TOP + 26 + i * 11; doc.setFillColor(...NAVY); doc.circle(ML + 4, yy - 1.4, 4, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255); doc.text(String(i + 1).padStart(2, '0'), ML + 4, yy + 0.2, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...INK); doc.text(T(ch.title), ML + 12, yy); doc.text(String(starts[i]), PW - MR, yy, { align: 'right' });
+      doc.setDrawColor(...LINE); doc.line(ML + 12, yy + 2.6, PW - MR, yy + 2.6); });
+    // header and footer on every inner page
+    const total = doc.getNumberOfPages(), hl = 8;
+    for (let p = 2; p < total; p++) { doc.setPage(p);
+      doc.setDrawColor(...NAVY); doc.setLineWidth(0.5); doc.line(ML, 22, PW - MR, 22);
+      doc.addImage(logoSmall, 'PNG', PW - MR - hl / ratio(logoSmall), 22 - hl - 1.5, hl / ratio(logoSmall), hl);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...MUTED); doc.text('Annual Report ' + T(model.year), ML, 19);
+      doc.text(String(p), PW / 2, PH - 12, { align: 'center' }); }
+    doc.setPage(1);
+    return doc.output('arraybuffer');
+  }
+
+  // ---------- Word ----------
+  function b64bytes(dataUrl) { const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function pngRatio(dataUrl) { const u = b64bytes(dataUrl); const w = (u[16] << 24 | u[17] << 16 | u[18] << 8 | u[19]) >>> 0, h = (u[20] << 24 | u[21] << 16 | u[22] << 8 | u[23]) >>> 0; return h / w; }
+
+  async function makeDocx(model, D, { logoSmall, logoLarge, draft = true }) {
+    const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, ImageRun, AlignmentType, Header, Footer, PageNumber, BorderStyle, HeadingLevel, PageBreak } = D;
+    const hex = a => a.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const NAVYX = hex(NAVY), ORANGEX = hex(ORANGE), INKX = hex(INK), MUTEDX = hex(MUTED), LINEX = hex(LINE);
+    const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, thin = { style: BorderStyle.SINGLE, size: 4, color: LINEX };
+    const run = (text, o = {}) => new TextRun({ text, font: 'Calibri', ...o });
+    const para = (text, o = {}) => new Paragraph({ spacing: { after: 120, line: 300 }, ...o.p, children: String(text).split('\n').flatMap((ln, i) => i ? [new TextRun({ break: 1 }), run(ln, o.r)] : [run(ln, o.r)]) });
+    const cover = [
+      new Paragraph({ spacing: { before: 2600 }, alignment: AlignmentType.CENTER, children: [new ImageRun({ data: b64bytes(logoSmall), transformation: { width: 260, height: Math.round(260 * pngRatio(logoSmall)) }, type: 'png' })] }),
+      new Paragraph({ spacing: { before: 700 }, alignment: AlignmentType.CENTER, children: [run('ANNUAL REPORT', { size: 72, bold: true, color: NAVYX })] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, children: [run(model.year, { size: 52, bold: true, color: ORANGEX })] }),
+      ...(draft ? [new Paragraph({ spacing: { before: 1800 }, alignment: AlignmentType.CENTER, children: [run('Working draft. Not approved for publication.', { size: 20, italics: true, color: MUTEDX })] })] : []),
+    ];
+    const body = [new Paragraph({ children: [run('Table of Contents', { size: 44, bold: true, color: NAVYX })], spacing: { after: 240 }, heading: HeadingLevel.TITLE })];
+    model.chapters.forEach((ch, i) => body.push(new Paragraph({ spacing: { after: 140 }, children: [run(String(i + 1).padStart(2, '0') + '   ', { bold: true, color: ORANGEX, size: 24 }), run(ch.title, { size: 24, color: INKX })] })));
+    const cellBorders = { top: thin, bottom: thin, left: thin, right: thin };
+    const TW = 9638;
+    model.chapters.forEach(ch => {
+      body.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, spacing: { after: 200 }, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ORANGEX, space: 4 } }, children: [run(ch.title, { size: 40, bold: true, color: NAVYX })] }));
+      if (!ch.blocks.length) body.push(para('To be completed.', { r: { italics: true, color: MUTEDX } }));
+      for (const b of ch.blocks) {
+        if (b.t === 'p') body.push(para(b.text, { r: { size: 22, color: INKX } }));
+        else if (b.t === 'note') body.push(para(b.text, { r: { size: 18, italics: true, color: MUTEDX } }));
+        else if (b.t === 'h3') body.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 }, keepNext: true, children: [run(b.text, { size: 26, bold: true, color: NAVYX })] }));
+        else if (b.t === 'kpis') body.push(new Table({ width: { size: TW, type: WidthType.DXA }, rows: [new TableRow({ children: b.items.map(k => new TableCell({ width: { size: Math.floor(TW / b.items.length), type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: 'F3F5FA' }, borders: cellBorders, margins: { top: 100, bottom: 100, left: 140, right: 140 }, children: [new Paragraph({ children: [run(k.n, { size: 36, bold: true, color: ORANGEX })] }), new Paragraph({ children: [run(k.label, { size: 18, color: MUTEDX })] })] })) })] }), new Paragraph({ children: [] }));
+        else if (b.t === 'table') { const n = b.heads.length, cw = Math.floor(TW / n);
+          body.push(new Table({ width: { size: TW, type: WidthType.DXA }, columnWidths: b.heads.map(() => cw), rows: [
+            new TableRow({ tableHeader: true, children: b.heads.map(h => new TableCell({ width: { size: cw, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: NAVYX }, borders: cellBorders, margins: { top: 60, bottom: 60, left: 90, right: 90 }, children: [new Paragraph({ children: [run(h, { size: 18, bold: true, color: 'FFFFFF' })] })] })) }),
+            ...b.rows.map((r, ri) => new TableRow({ cantSplit: true, children: r.map(c => new TableCell({ width: { size: cw, type: WidthType.DXA }, shading: ri % 2 ? { type: ShadingType.CLEAR, fill: 'F3F5FA' } : undefined, borders: cellBorders, margins: { top: 50, bottom: 50, left: 90, right: 90 }, children: [new Paragraph({ children: [run(c, { size: 18, color: INKX })] })] })) }))] }), new Paragraph({ children: [] })); }
+        else if (b.t === 'photos') { const rows = [];
+          for (let i = 0; i < b.items.length; i += 2) rows.push(new TableRow({ cantSplit: true, children: [0, 1].map(j => { const p = b.items[i + j]; const nb = { top: none, bottom: none, left: none, right: none };
+            if (!p) return new TableCell({ width: { size: TW / 2, type: WidthType.DXA }, borders: nb, children: [new Paragraph({ children: [] })] });
+            const w = 280, h = Math.min(220, Math.round(w * p.h / p.w)), w2 = Math.round(h * p.w / p.h);
+            return new TableCell({ width: { size: TW / 2, type: WidthType.DXA }, borders: nb, margins: { top: 60, bottom: 120, left: 60, right: 60 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: b64bytes(p.src), transformation: { width: w2, height: h }, type: 'jpg' })] }), new Paragraph({ children: [run(p.caption, { size: 17, color: MUTEDX })] })] }); }) }));
+          body.push(new Table({ width: { size: TW, type: WidthType.DXA }, columnWidths: [TW / 2, TW / 2], rows }), new Paragraph({ children: [] })); }
+      }
+    });
+    body.push(new Paragraph({ pageBreakBefore: true, spacing: { before: 2400 }, alignment: AlignmentType.CENTER, children: [new ImageRun({ data: b64bytes(logoLarge), transformation: { width: 240, height: Math.round(240 * pngRatio(logoLarge)) }, type: 'png' })] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 300 }, children: [run('A humanitarian organization working towards resilience and sustainability in the Himalayan region of India.', { size: 22, color: INKX })] }),
+      ...(model.contact || []).map(c => new Paragraph({ alignment: AlignmentType.CENTER, children: [run(c, { size: 22, bold: true, color: NAVYX })] })));
+    const page = { page: { size: { width: 11906, height: 16838 }, margin: { top: 1300, bottom: 1100, left: 1134, right: 1134 } } };
+    const doc = new Document({
+      creator: 'Doers', title: 'Doers Annual Report ' + model.year,
+      styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } },
+      sections: [
+        { properties: page, children: cover },
+        { properties: page, headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [run('Doers  |  Annual Report ' + model.year, { size: 18, color: MUTEDX })] })] }) },
+          footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], font: 'Calibri', size: 18, color: MUTEDX })] })] }) }, children: body },
+      ],
+    });
+    return typeof window !== 'undefined' ? Packer.toBlob(doc) : Packer.toBuffer(doc);
+  }
+  return { toModel, makePdf, makeDocx, pdfText };
+})();
+if (typeof module !== 'undefined') module.exports = EXP;
+
+// ---------- Photos ----------
+const PHOTO_CSS = '.photos{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:6mm}.photos figure{margin:0;break-inside:avoid}.photos img{width:100%;height:62mm;object-fit:cover;border-radius:2mm;display:block}.photos figcaption{font-size:9pt;color:#5d6883;margin-top:1.5mm}';
+const isDraft = () => !$('draftMode') || $('draftMode').value === 'draft';
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+      c.toBlob(b => { URL.revokeObjectURL(url); b ? res({ blob: b, w, h, preview: URL.createObjectURL(b) }) : rej(new Error('shrink')); }, 'image/jpeg', 0.8); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('read')); }; img.src = url;
+  });
+}
+function blobToData(b) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); }); }
+async function preloadImages() {
+  for (const p of S.photos.filter(p => p.cleared && !S.imgData[p.assetId])) {
+    try { const r = await fetch(p.url); if (!r.ok) throw new Error('http ' + r.status); S.imgData[p.assetId] = await blobToData(await r.blob()); delete S.imgFail[p.assetId]; } catch (e) { S.imgFail[p.assetId] = true; }
+  }
+}
+async function suggestSection(caption) {
+  if (S.sample) {
+    try {
+      const list = SECTIONS.map(([k, l]) => k + ' = ' + l).join('\n');
+      const r = await S.sample('A photo for the annual report of Doers, a humanitarian NGO in Himachal Pradesh, India, has this description:\n"' + caption + '"\n\nWhich report section should it go in? Sections:\n' + list + '\n\nReply with the single best key only, nothing else.', { modelTier: 'quick', cache: false });
+      const k = String(r.text || '').trim().split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, ''); const hit = SECTIONS.find(x => x[0].toLowerCase() === k.toLowerCase()); if (hit) return { key: hit[0], by: 'ai' };
+    } catch (e) { /* fall through to the simple guess */ }
+  }
+  return { key: guess({ title: caption, project: '', summary: '' }), by: 'guess' };
+}
+const secSelect = (value, onchange) => { const sel = h('select', { 'aria-label': 'Report section', onchange: () => onchange(sel.value) }, h('option', { value: '' }, 'Choose a section…'), SECTIONS.map(([k, l]) => h('option', { value: k }, l))); sel.value = value || ''; return sel; };
+function renderPhotos() {
+  const nb = $('phNew'); nb.replaceChildren();
+  $('phFiles').disabled = !S.assets;
+  if (!S.assets) { $('phMsg').textContent = 'Photo upload is not available for your account here. Ask the owner to make you a Contributor or Editor.'; $('phMsg').hidden = false; }
+  S.newPhotos.forEach((p, i) => {
+    const cap = h('textarea', { 'aria-label': 'What is this photo about?', placeholder: 'What is happening, where and when. One or two sentences.', style: 'min-height:70px' }); cap.value = p.caption || '';
+    const sel = secSelect(p.section, v => { p.section = v; p.by = 'you'; renderPhotos(); });
+    const ok = h('input', { type: 'checkbox', style: 'width:auto', onchange: () => { p.cleared = ok.checked; } }); ok.checked = !!p.cleared;
+    const note = h('span', { class: 'note' }, p.by === 'ai' ? 'Suggested by AI from your description. Change it if it is wrong.' : p.by === 'guess' ? 'Suggested from keywords. Change it if it is wrong.' : '');
+    const suggest = async () => { p.caption = cap.value.trim(); if (!p.caption) { say('Describe the photo first.', true); return; } say('Suggesting a section…'); const r = await suggestSection(p.caption); p.section = r.key; p.by = r.by; say(''); renderPhotos(); };
+    cap.addEventListener('blur', () => { p.caption = cap.value.trim(); if (p.caption && !p.section && !p.asked) { p.asked = true; suggest(); } });
+    nb.append(h('div', { class: 'entry', style: 'align-items:stretch;gap:12px;flex-wrap:wrap' },
+      h('img', { src: p.preview, alt: 'Photo to add', style: 'width:150px;height:110px;object-fit:cover;border-radius:6px' }),
+      h('div', { style: 'flex:1 1 260px;display:flex;flex-direction:column;gap:8px' }, h('label', null, 'What is this photo about?', cap),
+        h('div', { class: 'row' }, h('label', null, 'Report section', sel), h('button', { class: 'alt', onclick: suggest }, 'Suggest a section')), note,
+        h('label', { style: 'flex-direction:row;align-items:center;gap:8px' }, ok, 'We have permission to publish this photo'),
+        h('div', { class: 'row' }, h('button', { disabled: !S.canWrite, onclick: async () => {
+          p.caption = cap.value.trim(); if (!p.caption) { say('Please describe the photo first. The description becomes the caption.', true); return; } if (!p.section) { say('Choose a report section for the photo.', true); return; }
+          say('Saving photo…');
+          try { const r = await S.assets.upload(p.blob); await S.db.collection('photos').add({ assetId: r.id, url: r.url, w: p.w, h: p.h, caption: p.caption, section: p.section, cleared: !!p.cleared, ord: Date.now() }); URL.revokeObjectURL(p.preview); S.newPhotos.splice(S.newPhotos.indexOf(p), 1); say('Photo saved.'); renderPhotos(); }
+          catch (e) { say('Could not save the photo: ' + (e && (e.message || e.code)), true); }
+        } }, 'Save photo'), h('button', { class: 'alt', onclick: () => { URL.revokeObjectURL(p.preview); S.newPhotos.splice(S.newPhotos.indexOf(p), 1); renderPhotos(); } }, 'Remove')))));
+  });
+  $('phHead').textContent = 'Saved photos (' + S.photos.length + ')';
+  const list = $('phList'); list.replaceChildren();
+  for (const p of S.photos.slice().sort((a, b) => (a.ord || 0) - (b.ord || 0))) {
+    const save = patch => S.db.doc('photos/' + p.id).set({ ...stripId(p), ...patch }).catch(e => say('Could not save: ' + (e.message || e.code), true));
+    const cap = h('textarea', { 'aria-label': 'Caption', style: 'min-height:60px' }); cap.value = p.caption || '';
+    const ok = h('input', { type: 'checkbox', style: 'width:auto', onchange: () => save({ cleared: ok.checked }) }); ok.checked = !!p.cleared;
+    list.append(h('div', { class: 'entry', style: 'align-items:stretch;gap:12px;flex-wrap:wrap' }, h('img', { src: p.url, alt: p.caption, style: 'width:150px;height:110px;object-fit:cover;border-radius:6px' }),
+      h('div', { style: 'flex:1 1 260px;display:flex;flex-direction:column;gap:8px' }, h('label', null, 'Caption', cap),
+        h('div', { class: 'row' }, h('label', null, 'Report section', secSelect(p.section, v => save({ section: v }))), h('button', { class: 'alt', disabled: !S.canWrite, onclick: () => save({ caption: cap.value.trim() }) }, 'Save caption')),
+        h('label', { style: 'flex-direction:row;align-items:center;gap:8px' }, ok, 'Permission to publish'),
+        h('div', { class: 'row' }, h('button', { class: 'warn small', disabled: !S.canWrite, onclick: async () => { if (S.confirmPh !== p.id) { S.confirmPh = p.id; renderPhotos(); return; } S.confirmPh = null; try { await S.db.doc('photos/' + p.id).delete(); if (S.assets && S.assets.delete) { try { await S.assets.delete(p.assetId); } catch (e) { /* the picture stays in storage but is no longer used */ } } } catch (e) { say('Could not delete: ' + (e.message || e.code), true); } } }, S.confirmPh === p.id ? 'Click again to delete' : 'Delete photo')))));
+  }
+}
+const stripId = p => { const { id, ...rest } = p; return rest; };
+async function pickPhotos(files) {
+  $('phMsg').hidden = true;
+  for (const f of files) {
+    if (!/^image\//.test(f.type)) { $('phMsg').textContent = f.name + ' is not a picture, so it was skipped.'; $('phMsg').hidden = false; continue; }
+    try { const r = await shrink(f); S.newPhotos.push({ ...r, caption: '', section: '', cleared: false }); } catch (e) { $('phMsg').textContent = f.name + ' could not be read, so it was skipped.'; $('phMsg').hidden = false; }
+  }
+  $('phFiles').value = ''; renderPhotos();
+}
+
+// ---------- Report ----------
+const prose = text => String(text).trim().split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => b.startsWith('## ') ? '<h3>' + esc(b.slice(3).trim()) + '</h3>' : '<p>' + esc(b).replace(/\n/g, '<br>') + '</p>').join('');
+const tbl = (heads, rows) => '<table><thead><tr>' + heads.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+const n = x => Number(x).toLocaleString('en-IN');
+function sectionHtml(key) {
+  let html = S.texts[key] ? prose(S.texts[key]) : '';
+  const es = entriesFor(key);
+  if (key === 'mission') {
+    const o = S.org || {};
+    if (!S.texts.mission && (o.vision || o.mission)) html += (o.vision ? '<h3>Vision</h3><p>' + esc(o.vision) + '</p>' : '') + (o.mission ? '<h3>Mission</h3><p>' + esc(o.mission) + '</p>' : '');
+    const facts = [['Date of inception', o.inception], ['Registered address', o.regAddress], ['Office address', o.officeAddress]].filter(f => f[1]);
+    if (facts.length) html += tbl(['Detail', 'Information'], facts);
+  }
+  if (key === 'team') {
+    const sorted = [...es].sort((a, b) => (a.ord || 0) - (b.ord || 0)), mem = sorted.filter(e => e.kind === 'member'), cnt = sorted.filter(e => e.kind !== 'member');
+    if (mem.length) html += tbl(['Name', 'Designation', 'Category'], mem.map(e => [e.title, e.by || '', e.venue || '']));
+    if (cnt.length) html += tbl(['Item', 'Number'], cnt.map(e => [e.title, e.count ?? '']));
+  } else if (key === 'programs' && es.some(e => e.kind === 'prog')) {
+    for (const e of es.filter(e => e.kind === 'prog').sort((a, b) => (a.ord || 0) - (b.ord || 0))) html += '<h3>' + esc(e.title) + '</h3>' + (e.by ? '<p class="muted">' + esc(e.by) + '</p>' : '') + (e.desc ? '<p>' + esc(e.desc) + '</p>' : '');
+    const rest = es.filter(e => e.kind !== 'prog'); if (rest.length) html += tbl(['Title', 'Note'], rest.map(e => [e.title, e.note]));
+  } else if (key === 'development' && es.some(e => e.kind === 'dev')) {
+    const dev = es.filter(e => e.kind === 'dev'), other = es.filter(e => e.kind !== 'dev');
+    const GROUPS = ['State or country', 'Month joined', 'University', 'Thematic area'];
+    const sum = (role, g) => dev.filter(e => e.by === role && e.venue === g).reduce((s, e) => s + (e.count || 0), 0);
+    const g0 = GROUPS.find(g => dev.some(e => e.venue === g));
+    html += '<div class="kpis"><div><b>' + n(sum('Intern', g0)) + '</b>Interns</div><div><b>' + n(sum('Fellow', g0)) + '</b>Fellows</div></div><p class="muted">Totals are taken from the “' + esc(g0) + '” table.</p>';
+    for (const g of GROUPS) {
+      const rows = dev.filter(e => e.venue === g); if (!rows.length) continue;
+      const names = [...new Set(rows.map(e => e.title))];
+      html += '<h3>By ' + esc(g.toLowerCase()) + '</h3>' + tbl([g, 'Interns', 'Fellows'], names.map(nm => [nm, rows.filter(e => e.title === nm && e.by === 'Intern').reduce((s, e) => s + (e.count || 0), 0) || '', rows.filter(e => e.title === nm && e.by === 'Fellow').reduce((s, e) => s + (e.count || 0), 0) || '']));
+    }
+    if (other.length) html += tbl(['Date', 'Title', 'Note'], other.map(e => [e.date, e.title, e.note]));
+  } else if (key === 'training' && es.length) {
+    const step = es.filter(e => e.kind === 'STEP4Schools'), rest = es.filter(e => e.kind !== 'STEP4Schools');
+    const total = es.reduce((s, e) => s + (e.count || 0), 0), nocount = es.filter(e => e.count == null).length;
+    const stepN = step.reduce((s, e) => s + (e.count || 0), 0), withG = step.filter(e => e.male != null && e.female != null);
+    html += '<div class="kpis"><div><b>' + es.length + '</b>Sessions recorded</div><div><b>' + n(total) + '</b>Participants reported*</div>' + (step.length ? '<div><b>' + step.length + '</b>STEP4Schools workshops</div>' : '') + '</div>' +
+      '<p class="muted">*Sum of the participant figures recorded for each session. People attending more than one session are counted more than once.' + (nocount ? ' ' + nocount + ' sessions have no participant figure recorded and add nothing to this total.' : '') + '</p>';
+    if (step.length) html += '<h3>STEP4Schools workshops</h3><p>' + step.length + ' workshops were recorded, with ' + n(stepN) + ' participants reported. Where participants were recorded by gender, ' + n(withG.reduce((s, e) => s + e.female, 0)) + ' were female and ' + n(withG.reduce((s, e) => s + e.male, 0)) + ' were male.</p>';
+    if (rest.length) html += '<h3>Other trainings</h3>' + tbl(['Date', 'Programme', 'Organiser', 'Venue', 'Participants'], rest.map(e => [e.date, e.title, e.by || 'Not recorded', e.venue || 'Not recorded', e.count ?? 'Not recorded']));
+  } else if (es.length) {
+    const anyCount = es.some(e => e.count != null), anyDesc = es.some(e => e.desc);
+    html += tbl(['Date', 'Title', 'Organiser or partner', 'Venue', ...(anyCount ? ['People'] : []), ...(anyDesc ? ['Description'] : []), 'Note'], es.map(e => [e.date, e.title, e.by, e.venue, ...(anyCount ? [e.count ?? ''] : []), ...(anyDesc ? [e.desc || ''] : []), e.note]));
+  }
+  const ph = S.photos.filter(p => p.section === key && p.cleared).sort((a, b) => (a.ord || 0) - (b.ord || 0));
+  if (ph.length) html += '<div class="photos">' + ph.map(p => '<figure><img src="' + esc(S.imgData[p.assetId] || '') + '" data-w="' + (p.w || 4) + '" data-h="' + (p.h || 3) + '" alt="' + esc(p.caption) + '"><figcaption>' + esc(p.caption) + '</figcaption></figure>').join('') + '</div>';
+  for (const r of (S.rows || []).filter(r => mapFor(r).include && mapFor(r).section === key)) {
+    html += '<h3>' + esc(r.title) + '</h3><p class="muted">' + esc([r.date, r.place, r.project].filter(Boolean).join(' · ')) + '</p>' +
+      (r.summary ? '<p>' + esc(r.summary) + '</p>' : '') + (r.outcome ? '<p><b>Verified outcome or reach:</b> ' + esc(r.outcome) + '</p>' : '') + (r.partners ? '<p><b>Partners:</b> ' + esc(r.partners) + '</p>' : '');
+  }
+  return html;
+}
+function buildReport() {
+  const hide = $('emptyMode').value === 'hide';
+  const content = {}; for (const [k] of SECTIONS) content[k] = sectionHtml(k);
+  const shown = SECTIONS.filter(([k]) => !hide || content[k]);
+  const chapters = shown.map(([k, t]) => '<section class="chapter" id="s-' + k + '"><h2>' + esc(t) + '</h2>' + (content[k] || '<p class="empty">To be completed.</p>') + '</section>').join('');
+  const contents = shown.map(([k, t], i) => '<a href="#s-' + k + '"><i>' + String(i + 1).padStart(2, '0') + '</i>' + esc(t) + '</a>').join('');
+  const year = esc(S.year);
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Doers Annual Report ' + year + '</title><style>' + STYLE + PHOTO_CSS + '</style></head><body>' +
+    '<div class="cover">' + BANDS + '<img class="logo" src="' + LOGO_SMALL + '" alt="Doers"><div class="titles"><b>ANNUAL REPORT</b><span>' + year + '</span></div>' + (isDraft() ? '<div class="note">Working draft. Not approved for publication.</div>' : '') + '</div>' +
+    '<div class="sheet"><section class="toc"><h2>Table of Contents</h2>' + contents + '</section>' + chapters + '</div>' +
+    '<div class="back">' + BANDS + '<div class="mark"><img src="' + LOGO_LARGE + '" alt="Doers"></div><div class="tag">A humanitarian organization working towards resilience and sustainability in the Himalayan region of India.</div><div class="contact"><div>' + esc((S.org || {}).email || 'mail@doers.ngo') + '</div><div>' + esc((S.org || {}).website || 'https://www.doers.ngo') + '</div><div>' + esc((S.org || {}).phone || '+91 8091030405') + '</div></div></div></body></html>';
+}
+async function refreshReport() {
+  const checks = [], rows = S.rows || [];
+  await preloadImages();
+  const ex = rows.filter(r => !mapFor(r).include).length; if (ex) checks.push(ex + ' Google Form response(s) are left out (not ticked).');
+  const ph = rows.filter(r => mapFor(r).include && /not yet|pending/i.test(r.photo)).length; if (ph) checks.push('Photo links from the Google Form are never printed. Add photos in step 3 instead. ' + ph + ' included response(s) say publication approval is still pending; get approval before using any photos.');
+  const unclear = S.photos.filter(p => !p.cleared).length; if (unclear) checks.push(unclear + ' photo(s) are left out because they are not marked “permission to publish”.');
+  const failed = S.photos.filter(p => p.cleared && S.imgFail[p.assetId]).length; if (failed) checks.push(failed + ' photo(s) could not be loaded and are missing from the report. Try Refresh preview.');
+  const empty = SECTIONS.filter(([k]) => !sectionHtml(k)).map(s => s[1]); if (empty.length) checks.push('Empty sections: ' + empty.join(', ') + '.');
+  $('checks').hidden = !checks.length; $('checks').textContent = checks.join(' ');
+  $('frame').srcdoc = buildReport();
+}
+const LIBS = { pdf: ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'], docx: ['https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js'] };
+function loadScript(src) { return new Promise((res, rej) => { if ([...document.scripts].some(x => x.src === src)) { res(); return; } const e = document.createElement('script'); e.src = src; e.onload = res; e.onerror = () => rej(new Error('Could not load ' + src.split('/')[2])); document.head.append(e); }); }
+async function exportAs(kind) {
+  const dl = await claude.use('downloads');
+  if (!dl) { say('Saving files is not available here. Open this page in claude.ai.', true); return; }
+  const btns = ['savePdf', 'saveDocx', 'download'].map($); btns.forEach(b => b.disabled = true); say('Preparing the ' + (kind === 'pdf' ? 'PDF' : 'Word file') + '…');
+  try {
+    await preloadImages(); const html = buildReport(); const base = 'Doers-Annual-Report-' + S.year + (isDraft() ? '-DRAFT' : '');
+    for (const u of LIBS[kind === 'pdf' ? 'pdf' : 'docx']) await loadScript(u);
+    const model = EXP.toModel(html, DOMParser); const opts = { logoSmall: LOGO_SMALL, logoLarge: LOGO_LARGE, draft: isDraft() };
+    const data = kind === 'pdf' ? EXP.makePdf(model, { jsPDF: window.jspdf.jsPDF, ...opts }) : await EXP.makeDocx(model, window.docx, opts);
+    await dl.save({ filename: base + (kind === 'pdf' ? '.pdf' : '.docx'), data }); say('File ready. Check the saved copy before you share it.');
+  } catch (e) { if (e && e.code === 'declined') say(''); else say('Could not make the file: ' + (e && (e.message || e.code)) + '. You can still save the web page instead.', true); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+async function downloadReport() {
+  const dl = await claude.use('downloads');
+  if (!dl) { say('Downloading is not available here. Open this page in claude.ai.', true); return; }
+  try { await preloadImages(); await dl.save({ filename: 'Doers-Annual-Report-' + S.year + (isDraft() ? '-DRAFT' : '') + '.html', data: buildReport() }); say('Report file saved.'); }
+  catch (e) { if (e && e.code !== 'declined') say('Could not save the file (' + (e.code || 'error') + ').', true); }
+}
+
+// ---------- Excel template ----------
+const clean = s => String(s ?? '').replace(/\s*\*\s*$/, '').trim().toLowerCase();
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function cellText(c) {
+  if (!c) return '';
+  if (c.t === 'n' && typeof c.v === 'number' && c.z && XLSX.SSF.is_date(c.z)) { const d = XLSX.SSF.parse_date_code(c.v); return d ? d.d + ' ' + MON[d.m - 1] + ' ' + d.y : ''; }
+  if (c.t === 'n') return String(c.v);
+  return String(c.v ?? '').replace(/\r/g, '').trim();
+}
+function sheetRows(ws) {
+  if (!ws || !ws['!ref']) return [];
+  const r = XLSX.utils.decode_range(ws['!ref']), out = [];
+  for (let y = r.s.r; y <= r.e.r; y++) { const row = []; for (let x = r.s.c; x <= Math.min(r.e.c, 20); x++) row.push(cellText(ws[XLSX.utils.encode_cell({ r: y, c: x })])); out.push(row); }
+  return out;
+}
+const SECT_LABEL = Object.fromEntries(BASE_SECTIONS.map(([k, l]) => [clean(l), k]));
+const ACT_SECTION = { 'training and capacity-building': 'training', 'internal capacity building': 'internal', 'events': 'events', 'new collaborations': 'collaborations' };
+// Each table tab: the first heading, which fields are required, and how a row becomes a record.
+const TABS = {
+  'Team': { first: 'name', req: ['name', 'designation', 'category'], make: g => ({ section: 'team', kind: 'member', title: g('name'), by: g('designation'), venue: g('category') }) },
+  'Programs': { first: 'programme name', req: ['programme name', 'description'], make: g => ({ section: 'programs', kind: 'prog', title: g('programme name'), by: g('type'), desc: g('description') }) },
+  'Humanitarian': { first: 'response name', req: ['response name', 'date or period', 'description'], nums: ['people reached', 'households reached'], make: (g, nm) => ({ section: 'humanitarian', date: g('date or period'), title: g('response name'), by: g('supported by'), venue: g('districts'), count: nm('people reached'), desc: g('description'), note: [nm('households reached') != null ? 'Households reached: ' + nm('households reached') : '', g('items distributed') ? 'Items: ' + g('items distributed') : ''].filter(Boolean).join('. ') }) },
+  'Projects': { first: 'project name', req: ['project name', 'description'], nums: ['people reached'], make: (g, nm) => ({ section: 'project', date: [g('start date'), g('end date')].filter(Boolean).join(' to '), title: g('project name'), by: g('donor or partner'), venue: g('location'), count: nm('people reached'), desc: g('description'), note: g('key outcomes') ? 'Outcomes: ' + g('key outcomes') : '' }) },
+  'Interns and Fellows': { first: 'role', req: ['role', 'group by', 'group name', 'count'], nums: ['count'], numReq: ['count'], make: (g, nm) => ({ section: 'development', kind: 'dev', by: g('role'), venue: g('group by'), title: g('group name'), count: nm('count') }) },
+  'Achievements': { first: 'date', req: ['date', 'title'], make: g => ({ section: 'achievements', date: g('date'), title: g('title'), by: g('awarded by'), desc: g('description') }) },
+  'Media': { first: 'date', req: ['date', 'headline', 'outlet'], make: g => ({ section: 'media', date: g('date'), title: g('headline'), by: g('outlet'), note: [g('type'), g('link')].filter(Boolean).join(' · ') }) },
+  'Activities': { first: 'section', req: ['section', 'date', 'title'], nums: ['participants', 'male', 'female'], make: (g, nm) => ({ section: ACT_SECTION[clean(g('section'))], date: g('date'), title: g('title'), by: g('organiser or partner'), venue: g('venue'), count: nm('participants'), male: nm('male'), female: nm('female'), desc: g('description') }) },
+};
+function parseTemplate(wb) {
+  const issues = [], recs = [], summary = [], seen = new Set();
+  const warn = t => issues.push({ level: 'warn', text: t }), info = t => issues.push({ level: 'info', text: t });
+  const out = { org: {}, texts: {}, recs, issues, summary, year: '' };
+  if (!wb.SheetNames.some(n => n in TABS || n === 'Organisation')) return { fatal: 'This does not look like the Doers template. None of its tabs were found. Download the template again and fill that file.' };
+  // Organisation
+  const o = sheetRows(wb.Sheets['Organisation']);
+  if (!o.length) warn('The Organisation tab is missing.');
+  else {
+    const K = { 'reporting year': 'year', 'date of inception': 'inception', 'registered address': 'regAddress', 'office address': 'officeAddress', 'email': 'email', 'phone': 'phone', 'website': 'website', 'vision': 'vision', 'mission': 'mission' };
+    for (const r of o) { const k = K[clean(r[0])]; if (k && r[1]) out.org[k] = r[1]; }
+    out.year = out.org.year || ''; delete out.org.year;
+    summary.push(['Organisation', Object.keys(out.org).length + (out.year ? 1 : 0), 'fields filled']);
+    if (!out.year) warn('Organisation tab: Reporting year is empty, so the year in the header stays as it is.');
+  }
+  // Section texts
+  const t = sheetRows(wb.Sheets['Section Texts']); let nt = 0;
+  for (const r of t) { const k = SECT_LABEL[clean(r[0])]; if (k && r[1]) { out.texts[k] = r[1]; nt++; } }
+  if (!t.length) warn('The Section Texts tab is missing.'); else summary.push(['Section Texts', nt, 'sections with text']);
+  for (const k of Object.keys(out.texts)) if (S.texts[k] && S.texts[k] !== out.texts[k]) info('The text for “' + BASE_SECTIONS.find(s => s[0] === k)[1] + '” already has other text. Applying will replace it.');
+  // Tables
+  let ord = 1000; const sums = {};
+  for (const [name, spec] of Object.entries(TABS)) {
+    const rows = sheetRows(wb.Sheets[name]);
+    if (!rows.length) { warn('The “' + name + '” tab is missing.'); continue; }
+    const hi = rows.findIndex(r => clean(r[0]) === spec.first);
+    if (hi < 0) { warn('The “' + name + '” tab: the headings in row 3 were changed, so the tab was skipped.'); continue; }
+    const head = rows[hi].map(clean), col = k => head.indexOf(k);
+    for (const k of spec.req) if (col(k) < 0) warn('The “' + name + '” tab has no “' + k + '” column. Rows cannot be read.');
+    let found = 0, used = 0;
+    rows.slice(hi + 1).forEach((r, i) => {
+      if (!r.some(c => c) || String(r[0]).toLowerCase().startsWith('e.g.')) return;
+      found++; const line = hi + 2 + i;
+      const g = k => (col(k) < 0 ? '' : String(r[col(k)] ?? '').trim());
+      const bad = []; const nm = k => { const v = g(k); if (v === '') return null; const x = Number(v.replace(/,/g, '')); if (!Number.isFinite(x) || x < 0 || !Number.isInteger(x)) { bad.push(k); return null; } return x; };
+      const rec = spec.make(g, nm);
+      const miss = spec.req.filter(k => !g(k));
+      if (rec.section === undefined) miss.push('section');
+      if (miss.length) { warn(name + ', row ' + line + ': ' + miss.join(', ') + ' is missing. This row was left out.'); return; }
+      if (bad.length) warn(name + ', row ' + line + ': ' + bad.join(', ') + ' is not a whole number. It was left blank.');
+      if (rec.male != null && rec.female != null && rec.count != null && rec.male + rec.female > rec.count) warn(name + ', row ' + line + ': male + female (' + (rec.male + rec.female) + ') is more than participants (' + rec.count + ').');
+      if (name === 'Interns and Fellows' && (!['intern', 'fellow'].includes(clean(rec.by)) || !['month joined', 'state or country', 'university', 'thematic area'].includes(clean(rec.venue)))) { warn(name + ', row ' + line + ': Role or Group by is not one of the dropdown choices. This row was left out.'); return; }
+      if (name === 'Interns and Fellows') { rec.by = clean(rec.by) === 'intern' ? 'Intern' : 'Fellow'; rec.venue = ({ 'month joined': 'Month joined', 'state or country': 'State or country', 'university': 'University', 'thematic area': 'Thematic area' })[clean(rec.venue)]; (sums[rec.by + '|' + rec.venue] = sums[rec.by + '|' + rec.venue] || 0), sums[rec.by + '|' + rec.venue] += rec.count; }
+      const dk = rec.section + '|' + clean(rec.title) + '|' + clean(rec.date || '') + '|' + clean(rec.by || '') + '|' + clean(rec.venue || '');
+      if (seen.has(dk)) { warn(name + ', row ' + line + ': “' + rec.title + '” is a duplicate of an earlier row. It was left out.'); return; }
+      seen.add(dk);
+      if (name === 'Activities' && (S.rows || []).some(x => clean(x.title) === clean(rec.title))) warn('Activities, row ' + line + ': “' + rec.title + '” is also in the Google Form responses. It may appear twice in the report.');
+      rec.iso = rec.date ? isoOf(rec.date) : ''; rec.src = 'tpl'; rec.ord = ord++;
+      if (rec.date && !rec.iso) info(name + ', row ' + line + ': the date “' + rec.date + '” could not be read, so this item will not be sorted by date.');
+      recs.push(rec); used++;
+    });
+    summary.push([name, used, found !== used ? 'of ' + found + ' rows used' : 'rows']);
+  }
+  for (const role of ['Intern', 'Fellow']) {
+    const vals = ['Month joined', 'State or country', 'University', 'Thematic area'].map(g => sums[role + '|' + g]).filter(v => v != null);
+    if (new Set(vals).size > 1) warn('Interns and Fellows: the ' + role.toLowerCase() + ' counts do not add up to the same total in every “Group by” (' + vals.join(', ') + '). Check the counts.');
+  }
+  if (!recs.length && !Object.keys(out.org).length && !nt) return { fatal: 'The template was read, but nothing is filled in yet.' };
+  if (!recs.length && !nt) warn('No records and no section texts were found. Only the Organisation details are filled in. Fill in the other tabs first.');
+  return out;
+}
+async function readTemplate(file) {
+  const m = $('tplMsg'); m.hidden = true; $('tplCheck').hidden = true; S.pending = null;
+  if (typeof XLSX === 'undefined') { m.textContent = 'The spreadsheet reader could not be loaded. Check the internet connection and reload this page.'; m.hidden = false; return; }
+  if (!/\.xlsx$/i.test(file.name)) { m.textContent = 'Please choose the filled template saved as an .xlsx file.'; m.hidden = false; return; }
+  let res;
+  try { res = parseTemplate(XLSX.read(await file.arrayBuffer(), { type: 'array', cellNF: true })); } catch (e) { m.textContent = 'That file could not be opened. Is it a normal Excel (.xlsx) file?'; m.hidden = false; return; }
+  if (res.fatal) { m.textContent = res.fatal; m.hidden = false; return; }
+  res.fileName = file.name; S.pending = res;
+  const t = $('tplTable'); t.replaceChildren(h('thead', null, h('tr', null, ['Tab', 'Found', ''].map(x => h('th', null, x)))), h('tbody', null, res.summary.map(r => h('tr', null, h('td', null, r[0]), h('td', null, String(r[1])), h('td', null, r[2])))));
+  const box = $('tplIssues'); box.replaceChildren();
+  const warns = res.issues.filter(i => i.level === 'warn'), infos = res.issues.filter(i => i.level === 'info');
+  box.append(h('div', { class: 'msg' + (warns.length ? '' : ''), style: warns.length ? '' : 'border-color:var(--ok);background:#e9f6ee;color:var(--ok)' }, warns.length ? warns.length + ' thing(s) to look at. You can still apply, or fix the file and upload it again.' : 'No problems found.'));
+  for (const i of warns) box.append(h('div', { class: 'msg' }, i.text));
+  for (const i of infos) box.append(h('div', { class: 'note' }, i.text));
+  $('tplCheck').hidden = false; $('tplApply').disabled = !S.canWrite;
+}
+async function applyTemplate() {
+  const p = S.pending; if (!p || !S.canWrite) return;
+  const b = $('tplApply'); b.disabled = true; say('Applying…');
+  try {
+    const old = S.entries.filter(e => e.src === 'tpl');
+    for (let i = 0; i < old.length; i += 10) await Promise.all(old.slice(i, i + 10).map(e => S.db.doc('entries/' + e.id).delete()));
+    const recs = p.recs.map((r, i) => ({ id: 't' + String(i).padStart(4, '0'), r }));
+    for (let i = 0; i < recs.length; i += 10) await Promise.all(recs.slice(i, i + 10).map(({ id, r }) => S.db.doc('entries/' + id).set(Object.fromEntries(Object.entries(r).filter(([, v]) => v != null && v !== '')))));
+    for (const [k, txt] of Object.entries(p.texts)) await S.db.doc('sections/' + k).set({ text: txt });
+    if (Object.keys(p.org).length) await S.db.doc('meta/org').set(p.org);
+    if (p.year) { S.year = p.year; $('year').value = p.year; await S.db.doc('meta/settings').set({ ...S.settings, year: p.year }); }
+    await S.db.doc('meta/tplinfo').set({ file: p.fileName, at: new Date().toISOString(), records: recs.length });
+    S.pending = null; $('tplCheck').hidden = true; $('tplFile').value = '';
+    say('Template applied: ' + recs.length + ' records. Go to step 4 to review, or step 5 for the report.');
+  } catch (e) { say('Could not apply the template: ' + (e.message || e.code) + '. Some of it may have been saved. Upload the same file again to retry.', true); b.disabled = false; }
+}
+
+// ---------- Start ----------
+function tab(i) { S.tab = i; for (const j of [1, 2, 3, 4, 5]) { $('p' + j).hidden = j !== i; $('t' + j).setAttribute('aria-selected', j === i); } if (i === 3) renderPhotos(); if (i === 4) renderSections(); if (i === 5) refreshReport(); }
+for (const i of [1, 2, 3, 4, 5]) $('t' + i).addEventListener('click', () => tab(i));
+$('phFiles').addEventListener('change', ev => pickPhotos([...ev.target.files]));
+$('savePdf').addEventListener('click', () => exportAs('pdf')); $('saveDocx').addEventListener('click', () => exportAs('docx')); $('draftMode').addEventListener('change', refreshReport);
+$('tplFile').addEventListener('change', ev => { const f = ev.target.files[0]; if (f) readTemplate(f); });
+$('tplApply').addEventListener('click', applyTemplate);
+$('tplCancel').addEventListener('click', () => { S.pending = null; $('tplCheck').hidden = true; $('tplFile').value = ''; });
+$('load').addEventListener('click', loadSheet); $('usePaste').addEventListener('click', usePaste);
+$('build').addEventListener('click', refreshReport); $('emptyMode').addEventListener('change', refreshReport); $('download').addEventListener('click', downloadReport);
+$('resetBtn').addEventListener('click', () => { if (!S.canWrite) { say('Only the owner or a Contributor can start fresh.', true); return; } $('resetBox').hidden = false; $('resetYes').focus(); });
+$('resetNo').addEventListener('click', () => { $('resetBox').hidden = true; });
+$('resetYes').addEventListener('click', async () => {
+  const yes = $('resetYes'); yes.disabled = true; say('Clearing…');
+  try {
+    const docs = [];
+    for (const e of S.entries) docs.push('entries/' + e.id);
+    for (const e of S.custom) docs.push('customsections/' + e.id);
+    for (const e of S.photos) docs.push('photos/' + e.id);
+    for (const k of Object.keys(S.texts)) docs.push('sections/' + k);
+    for (const k of Object.keys(S.map)) docs.push('sheetmap/' + k);
+    docs.push('meta/org', 'meta/tplinfo');
+    for (let i = 0; i < docs.length; i += 10) await Promise.all(docs.slice(i, i + 10).map(p => S.db.doc(p).delete()));
+    for (const p of S.newPhotos) { try { URL.revokeObjectURL(p.preview); } catch {} }
+    S.newPhotos = []; S.pending = null; S.rows = null; S.editing = null; S.sel = 'overview'; S.wantSel = null;
+    $('tplCheck').hidden = true; $('tplFile').value = ''; $('paste').value = ''; $('sheetInfo').textContent = ''; $('sheetTableBox').hidden = true; $('sheetTable').innerHTML = '';
+    $('resetBox').hidden = true;
+    say('Everything has been cleared. You can start again from step 1.');
+    $('t1').click();
+  } catch (e) { say('Could not clear everything: ' + (e.message || e.code), true); }
+  yes.disabled = false;
+});
+$('year').addEventListener('change', async () => { S.year = $('year').value.trim() || S.year; if (S.canWrite) { try { await S.db.doc('meta/settings').set({ ...S.settings, year: S.year }); } catch {} } });
+
+(async () => {
+  const timer = setTimeout(() => { if (!S.ready) say('Still loading. If this stays, the saved information cannot be reached right now.', true); }, 10000);
+  const db = await claude.use('db'); S.db = db;
+  claude.use('sample').then(x => { S.sample = x; if (S.tab === 4) renderSections(); }).catch(() => {});
+  if (!db) { clearTimeout(timer); say('Saved information is not available. Open this page from your signed-in Claude account.', true); return; }
+  try { const u = await claude.use('user'); if (u && u.can) S.canWrite = (await u.can('data.write')) !== false; } catch {}
+  if (!S.canWrite) say('You can look but not change anything. Ask the owner to make you a Contributor.', true);
+  const err = e => say('Could not load saved information: ' + (e && (e.message || e.code)), true);
+  let first = 0; const done = () => { if (++first === 8) { S.ready = true; clearTimeout(timer); if (S.canWrite) say(''); } };
+  db.collection('photos').onSnapshot(sn => { S.photos = sn.docs.map(d => ({ ...d.data(), id: d.id })); if (S.tab === 3) renderPhotos(); if (S.tab === 5) refreshReport(); done(); }, err);
+  claude.use('assets').then(a => { S.assets = a; if (S.tab === 3) renderPhotos(); }).catch(() => {});
+  db.doc('meta/org').onSnapshot(s => { S.org = s.exists ? s.data() : {}; if (S.tab === 5) refreshReport(); done(); }, err);
+  db.doc('meta/tplinfo').onSnapshot(s => { const d = s.exists ? s.data() : null; $('tplState').textContent = d ? 'Last template applied: ' + d.file + ', ' + d.records + ' records, ' + new Date(d.at).toLocaleString('en-IN') + '.' : 'No template has been applied yet.'; done(); }, err);
+  db.collection('customsections').onSnapshot(s => { S.custom = s.docs.map(d => ({ ...d.data(), id: d.id })); rebuildSections(); if (S.tab === 3) renderPhotos(); if (S.tab === 4) renderSections(); if (S.tab === 5) refreshReport(); done(); }, err);
+  db.doc('meta/settings').onSnapshot(s => { S.settings = s.exists ? s.data() : {}; if (S.settings.year) { S.year = S.settings.year; $('year').value = S.year; } if (S.settings.sheetId && !$('sheetUrl').value) $('sheetUrl').value = 'https://docs.google.com/spreadsheets/d/' + S.settings.sheetId; if (S.settings.sheetTab) $('sheetTab').value = S.settings.sheetTab; done(); }, err);
+  db.collection('entries').onSnapshot(s => { S.entries = s.docs.map(d => ({ ...d.data(), id: d.id })); if (S.tab === 4) renderSections(); if (S.tab === 5) refreshReport(); done(); }, err);
+  db.collection('sections').onSnapshot(s => { S.texts = {}; for (const d of s.docs) S.texts[d.id] = d.data().text || ''; if (S.tab === 4) renderSections(); done(); }, err);
+  db.collection('sheetmap').onSnapshot(s => { S.map = {}; for (const d of s.docs) S.map[d.id] = d.data(); if (S.rows) renderSheet(); done(); }, err);
+})();
+</script>
+</body>
+</html>

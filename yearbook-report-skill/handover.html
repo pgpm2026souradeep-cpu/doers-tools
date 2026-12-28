@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doers Yearbook Report — Handover Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Palette reuses the actual Doers deck tokens (navy/green/orange on pale-blue wash),
+     so this guide visually matches the thing it documents. Layout: a single scrolling
+     reference — intro, numbered one-time setup, numbered yearly workflow, a can/can't
+     table, troubleshooting, contact. */
+  :root {
+    --bg: #f4f8ff;
+    --surface: #ffffff;
+    --surface-soft: #eaf1fc;
+    --ink: #0f2350;
+    --ink-soft: #334155;
+    --ink-faint: #64748b;
+    --accent: #2f9e52;
+    --accent-2: #e8792b;
+    --accent-blue: #1d4ed8;
+    --border: #d7e2f0;
+    --warn-bg: #fff9e6;
+    --warn-border: #f0d98c;
+    --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+    --font-body: "Source Sans 3", -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1424;
+      --surface: #121d33;
+      --surface-soft: #16223c;
+      --ink: #eef3fc;
+      --ink-soft: #c3d1e8;
+      --ink-faint: #8ea0bf;
+      --accent: #4cc277;
+      --accent-2: #f0974f;
+      --accent-blue: #5b8def;
+      --border: #26344f;
+      --warn-bg: #2a2410;
+      --warn-border: #5c4c1a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1424;
+    --surface: #121d33;
+    --surface-soft: #16223c;
+    --ink: #eef3fc;
+    --ink-soft: #c3d1e8;
+    --ink-faint: #8ea0bf;
+    --accent: #4cc277;
+    --accent-2: #f0974f;
+    --accent-blue: #5b8def;
+    --border: #26344f;
+    --warn-bg: #2a2410;
+    --warn-border: #5c4c1a;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink-soft);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.6;
+  }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 56px 20px 96px;
+  }
+
+  header.hero {
+    margin-bottom: 48px;
+  }
+  .eyebrow {
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(32px, 5vw, 44px);
+    line-height: 1.12;
+    color: var(--ink);
+    margin: 10px 0 14px;
+    text-wrap: balance;
+  }
+  .lede {
+    font-size: 18px;
+    color: var(--ink-soft);
+    max-width: 62ch;
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 27px;
+    color: var(--ink);
+    margin: 56px 0 6px;
+    text-wrap: balance;
+  }
+  h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    margin-right: 10px;
+    vertical-align: middle;
+    font-family: var(--font-body);
+  }
+  .section-sub {
+    color: var(--ink-faint);
+    font-size: 15px;
+    margin: 0 0 20px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin: 16px 0;
+  }
+
+  ol.steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    counter-reset: step;
+  }
+  ol.steps > li {
+    counter-increment: step;
+    position: relative;
+    padding: 0 0 26px 44px;
+    border-left: 2px solid var(--border);
+    margin-left: 14px;
+  }
+  ol.steps > li:last-child {
+    border-left-color: transparent;
+    padding-bottom: 0;
+  }
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute;
+    left: -15px;
+    top: -2px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 13px;
+    font-family: var(--font-body);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  ol.steps strong {
+    color: var(--ink);
+    font-size: 16.5px;
+  }
+  ol.steps p {
+    margin: 4px 0 0;
+    font-size: 15.5px;
+  }
+  code, .code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 7px;
+    font-size: 0.88em;
+    color: var(--ink);
+    word-break: break-word;
+  }
+  pre.code-block {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--ink);
+    color: #dce8ff;
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-size: 14px;
+    overflow-x: auto;
+    margin: 10px 0 0;
+  }
+
+  table.capability {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 15.5px;
+  }
+  table.capability th {
+    text-align: left;
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding: 0 12px 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table.capability td {
+    padding: 12px 12px 12px 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  table.capability tr:last-child td { border-bottom: none; }
+  .tag {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tag.auto { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .tag.manual { background: color-mix(in srgb, var(--accent-2) 18%, transparent); color: var(--accent-2); }
+
+  .callout {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin: 18px 0;
+    font-size: 15.5px;
+  }
+  .callout strong { color: var(--ink); }
+
+  dl.faq dt {
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--ink);
+    font-size: 17px;
+    margin-top: 22px;
+  }
+  dl.faq dd {
+    margin: 6px 0 0;
+    font-size: 15.5px;
+  }
+
+  footer {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-size: 14.5px;
+    color: var(--ink-faint);
+  }
+
+  .files-list {
+    margin: 10px 0 0;
+    padding-left: 20px;
+  }
+  .files-list li { margin-bottom: 6px; }
+
+  @media (max-width: 480px) {
+    .wrap { padding: 36px 16px 72px; }
+    h1 { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Internal handover — Doers NGO</div>
+    <h1>Building the yearbook report, without Souradeep in the loop</h1>
+    <p class="lede">
+      This is the one-time setup and the yearly routine for turning your own
+      <strong>Report Card register</strong> into the finished Canva yearbook —
+      the same report built for 2026, with CLAP, STEP4Schools, Road Safety and
+      Partner Organisations pages. Follow this once to set it up, then the steps
+      under “Running it each year” are all anyone on the team needs going forward.
+    </p>
+  </header>
+
+  <section>
+    <h2><span class="num">1</span>Upload the skill</h2>
+    <p class="section-sub">One person does this once. It teaches Claude the exact page layouts and colors already used in your deck.</p>
+    <div class="card">
+      <p>In <strong>claude.ai</strong>: <code>Settings → Capabilities → Skills → Upload skill</code>.</p>
+      <p>Select the folder named <code>doers-yearbook-report</code> — it contains three files:</p>
+      <ul class="files-list">
+        <li><code>SKILL.md</code> — the instructions Claude follows</li>
+        <li><code>parse_report_card.py</code> — reads your Report Card register directly</li>
+        <li><code>Yearbook Data Template.xlsx</code> — a manual-entry fallback, rarely needed</li>
+      </ul>
+      <p>Turn it on.</p>
+      <div class="callout">
+        <strong>Don't see “Skills” under Capabilities?</strong> It's gated to certain plans
+        (Team / Enterprise typically have it). If it's missing, ask whoever manages the
+        Claude subscription to check the plan, or keep using this as a Claude Code session
+        in the DOCC folder instead — the skill loads automatically there.
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>Connect Canva</h2>
+    <p class="section-sub">So Claude can actually open and edit the deck.</p>
+    <div class="card">
+      <p><code>Settings → Connectors → Canva → Connect</code>, signing in with whichever
+      account has edit access to the yearbook design.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span>Create the Project</h2>
+    <p class="section-sub">Keeps the skill and connector scoped, so nobody has to remember to ask for them by name.</p>
+    <div class="card">
+      <p><code>claude.ai → Projects → New project</code> — name it
+      <strong>“Doers Yearbook Report.”</strong></p>
+      <p>In the Project's settings, switch on both the Canva connector and the
+      <code>doers-yearbook-report</code> skill, and add this as its custom instructions:</p>
+      <pre class="code-block">This project builds the Doers NGO yearbook report.
+When given the Report Card Excel, use the doers-yearbook-report skill.</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span>Add teammates</h2>
+    <p class="section-sub">So they can build the report without using your login.</p>
+    <div class="card">
+      <p>On a Team or Enterprise plan: open the Project, <code>Share → add their email</code>.
+      They'll get their own chats inside it.</p>
+      <p>If a teammate will connect their <em>own</em> Canva account rather than yours, make
+      sure the yearbook design is shared to that Canva account with edit rights first —
+      from Canva's own Share dialog, not from here.</p>
+    </div>
+  </section>
+
+  <h2 style="margin-top:72px;">Running it each year</h2>
+  <p class="section-sub">What anyone on the team does once the setup above is in place — no design or Canva experience needed.</p>
+
+  <ol class="steps">
+    <li>
+      <strong>Open a new chat inside the “Doers Yearbook Report” Project.</strong>
+      <p>Not a chat outside the Project — that's what turns the skill and the Canva connector on automatically.</p>
+    </li>
+    <li>
+      <strong>Drag in this year's Report Card Excel.</strong>
+      <p>The same working register you already keep — Training Facilitaed, Training
+      Attended, Events, MoU Signed, Interns, Fellows. Nothing needs reformatting first.</p>
+    </li>
+    <li>
+      <strong>Type: “Build this year's yearbook report.”</strong>
+      <p>Claude reads the register, works out totals, timelines and partner lists per
+      programme, and tells you what it found.</p>
+    </li>
+    <li>
+      <strong>Answer a few plain-English questions.</strong>
+      <p>Usually: a one-line highlight quote per programme, which order the pages should
+      go in, and anything the register can't know on its own — like road-sign or
+      ambulance counts, which come from whoever ran that programme, not the training log.</p>
+    </li>
+    <li>
+      <strong>Receive the finished PDF.</strong>
+      <p>Claude builds the pages in Canva to match the existing style exactly, exports the
+      PDF, and hands it back in the chat.</p>
+    </li>
+  </ol>
+
+  <h2 style="margin-top:72px;">What it can and can't work out on its own</h2>
+  <p class="section-sub">So nobody is surprised by what Claude asks for.</p>
+  <table class="capability">
+    <thead>
+      <tr><th>From your Report Card register</th><th></th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Participant totals, sessions, venues per programme</td><td><span class="tag auto">Automatic</span></td></tr>
+      <tr><td>A chronological timeline of each programme's phases</td><td><span class="tag auto">Automatic</span></td></tr>
+      <tr><td>Partner / organisation list, grouped by category</td><td><span class="tag auto">Automatic</span></td></tr>
+      <tr><td>Intern and Fellow counts for “Our Growing Team”</td><td><span class="tag auto">Automatic</span></td></tr>
+      <tr><td>One highlighted sentence per programme page</td><td><span class="tag manual">You confirm</span></td></tr>
+      <tr><td>Which order new pages go in</td><td><span class="tag manual">You confirm</span></td></tr>
+      <tr><td>A handful of hard-to-categorise partner names</td><td><span class="tag manual">You confirm</span></td></tr>
+      <tr><td>Physical deliveries — road signs, ambulances, state/district lists</td><td><span class="tag manual">You supply</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:72px;">If something looks wrong</h2>
+  <dl class="faq">
+    <dt>The register's column names changed since last year</dt>
+    <dd>Tell Claude directly in the chat — it will show you the new layout and ask before
+    guessing at the mapping. If it needs a permanent fix, whoever maintains this
+    (currently Souradeep) updates a short list of names near the top of
+    <code>parse_report_card.py</code> and re-uploads the skill in Step 1.</dd>
+
+    <dt>A training session wasn't counted under any programme</dt>
+    <dd>That's often correct — one-off trainings (a single CPR session, a DRR workshop) genuinely
+    aren't tied to a named programme. Only flag it if a real cluster of sessions for an
+    existing or new programme got missed.</dd>
+
+    <dt>A new programme is starting next year</dt>
+    <dd>No setup needed — just make sure its sessions use a consistent name in the register
+    (the way “STEP4Schools” and “CLAP” already are), and the yearly routine above picks it
+    up on its own.</dd>
+
+    <dt>The deck needs a page layout we've never used before</dt>
+    <dd>Say so in the chat rather than forcing it into an existing layout. Claude will design
+    it once by hand, and it can be added as a reusable option for next year too.</dd>
+  </dl>
+
+  <footer>
+    Set up by Souradeep Ghosh, 2026. The skill, the converter script and the manual-entry
+    template all live together in the <code>doers-yearbook-report</code> folder —
+    keep that folder intact when re-uploading in Step 1.
+  </footer>
+
+</div>
+</body>
+</html>

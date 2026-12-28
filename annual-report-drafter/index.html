@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annual Report Drafter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Palette taken from Doers' published annual reports. Layout: one column, three numbered steps, results below. */
+:root{--navy:#1e335e;--orange:#f89b27;--ink:#16203a;--muted:#5d6883;--line:#d5dbea;--paper:#ffffff;--wash:#f3f5fa;--bad:#b3261e;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.55 Poppins,"Segoe UI",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 16px 56px;display:flex;flex-direction:column;gap:18px}
+header{border-bottom:3px solid var(--orange);padding-bottom:14px}
+h1{margin:0;font-size:24px;color:var(--navy);text-wrap:balance}
+header p{margin:6px 0 0;color:var(--muted)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.step{display:flex;gap:10px;align-items:center;font-weight:600;color:var(--navy)}
+.step i{flex:none;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font:600 12px/26px Poppins,sans-serif;text-align:center;font-style:normal}
+textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.45 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--paper)}
+button{font:600 14px Poppins,sans-serif;border:0;border-radius:8px;padding:11px 16px;cursor:pointer;background:var(--navy);color:#fff}
+button.alt{background:var(--paper);color:var(--navy);border:1px solid var(--navy)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--muted)}
+.warn{font-size:13px;background:#fff3df;border:1px solid var(--orange);border-radius:8px;padding:9px 11px;color:#6b3d0c}
+.err{font-size:13px;background:#fdecea;border:1px solid var(--bad);border-radius:8px;padding:9px 11px;color:var(--bad)}
+.sec{border-left:4px solid var(--orange);padding:2px 0 2px 12px}
+.sec h3{margin:0 0 4px;font-size:15px;color:var(--navy)}
+.sec.blank{border-left-color:var(--line)}
+.sec.blank p{color:var(--muted);font-style:italic}
+.sec p{margin:0 0 8px;white-space:pre-wrap}
+.sec h4{margin:8px 0 4px;font-size:14px;color:var(--navy)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Annual Report Drafter</h1>
+  <p>Turns the prompt from Doers Impact Intelligence into a draft of the report sections, using your own Claude access.</p>
+</header>
+
+<section class="card">
+  <div class="step"><i>1</i>In Doers Impact Intelligence, click “Copy prompt for Claude”</div>
+  <div class="step"><i>2</i>Paste the prompt here</div>
+  <label for="prompt" class="note">The prompt contains approved activity records for one financial year. Paste it only here, and only if your NDA and Doers policy allow it.</label>
+  <textarea id="prompt" placeholder="Paste the prompt here"></textarea>
+  <div id="promptWarn" class="warn" hidden>This does not look like the prompt from the app. It should end with “Source data:” followed by records. Check you copied the right thing.</div>
+  <div class="row"><button id="go" type="button">Draft with Claude</button><span id="status" class="note" role="status"></span></div>
+  <div id="error" class="err" role="alert" hidden></div>
+</section>
+
+<section class="card" id="result" hidden>
+  <div class="step"><i>3</i>Check the draft, then copy it back into the app</div>
+  <p class="note">This is a draft, not verified fact. Check every statement against your records. In the app, click “2. Paste Claude’s draft”, paste, and choose “Use this draft”.</p>
+  <div class="row"><button id="copy" type="button">Copy draft for the app</button><span id="copied" class="note" role="status"></span></div>
+  <div id="sections"></div>
+</section>
+</main>
+
+<script>
+// Keys and headings match src/lib/report.js in the app.
+const SECTIONS = [
+  ['overview','Organisation’s Overview'],['mission','Our Vision and Mission'],['team','Our Team'],['programs','Our Programs'],
+  ['humanitarian','Humanitarian Response'],['collaborations','New Collaborations'],['training','Training and Capacity-Building'],
+  ['internal','Internal Capacity Building'],['development','Professional Development Program'],['events','Events'],
+  ['achievements','Achievements'],['media','Media Coverage']
+];
+const $ = id => document.getElementById(id);
+let draft = null, sample = null, busy = false;
+
+function showError(message){ $('error').textContent = message; $('error').hidden = !message; }
+
+function parseReply(reply){
+  const a = reply.indexOf('{'), b = reply.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('Claude’s reply did not contain a draft. Try again.');
+  let parsed;
+  try { parsed = JSON.parse(reply.slice(a, b + 1)); } catch { throw new Error('Claude’s reply could not be read as a draft. Try again.'); }
+  const out = {};
+  for (const [k] of SECTIONS) out[k] = typeof parsed[k] === 'string' ? parsed[k].trim() : '';
+  if (!Object.values(out).some(Boolean)) throw new Error('Claude found nothing in your records to draft from. Write the sections yourself.');
+  return out;
+}
+
+// Text is only ever placed with textContent, so nothing Claude writes can become page markup.
+function render(){
+  const box = $('sections'); box.replaceChildren();
+  for (const [k, title] of SECTIONS) {
+    const sec = document.createElement('div'); sec.className = 'sec' + (draft[k] ? '' : ' blank');
+    const h = document.createElement('h3'); h.textContent = title; sec.append(h);
+    if (!draft[k]) { const p = document.createElement('p'); p.textContent = 'Left blank. Your records do not cover this section.'; sec.append(p); }
+    else for (const block of draft[k].split(/\n\s*\n/)) {
+      const t = block.trim(); if (!t) continue;
+      const el = document.createElement(t.startsWith('## ') ? 'h4' : 'p'); el.textContent = t.startsWith('## ') ? t.slice(3) : t; sec.append(el);
+    }
+    box.append(sec);
+  }
+  $('result').hidden = false;
+}
+
+$('prompt').addEventListener('input', () => {
+  const v = $('prompt').value.trim();
+  $('promptWarn').hidden = !v || v.includes('Source data:');
+});
+
+$('go').addEventListener('click', async () => {
+  if (busy) return;
+  const prompt = $('prompt').value.trim();
+  if (!prompt) { showError('Paste the prompt from the app first.'); return; }
+  showError(''); $('result').hidden = true; $('copied').textContent = '';
+  busy = true; $('go').disabled = true; $('status').textContent = 'Claude is drafting. This can take a minute.';
+  try {
+    if (!sample) sample = await claude.use('sample');
+    if (!sample) throw new Error('Drafting is not available here. Open this page from your own claude.ai account.');
+    const answer = await sample(prompt, { modelTier: 'default', cache: false });
+    draft = parseReply(answer.text);
+    if (answer.truncated) showError('Claude’s reply was cut short, so later sections may be missing. Check them, or try again.');
+    render(); $('status').textContent = 'Draft ready.';
+  } catch (e) {
+    $('status').textContent = '';
+    showError(e && e.code === 'rate_limited' ? 'Too many requests. Wait a minute and try again.' : (e && e.message) || 'Something went wrong. Try again.');
+  } finally { busy = false; $('go').disabled = false; }
+});
+
+$('copy').addEventListener('click', async () => {
+  const text = JSON.stringify(draft, null, 2);
+  try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied. Paste it into the app.'; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('aria-label', 'Draft to copy'); ta.style.minHeight = '180px';
+    $('copied').textContent = 'Could not copy automatically. Select all the text below and copy it.'; $('result').append(ta); ta.select();
+  }
+});
+</script>
+</body>
+</html>
